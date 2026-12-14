@@ -1136,5 +1136,6 @@
   "Toutes les recettes de votre serveur Tandoor arrivent sur le robot, en lecture seule. Le robot et le serveur doivent être sur le même réseau, ou le serveur joignable depuis Internet.": "Усі рецепти вашого сервера Tandoor надходять на робот лише для читання. Робот і сервер мають бути в одній мережі, або сервер доступний з Інтернету.",
   "Vous hébergez vos recettes avec Tandoor ? Reliez le robot à votre serveur : toutes ses recettes arrivent dans Toque, chaque nuit et à la demande. Les réglages écrits dans les étapes (« 5 min/100 °C/vitesse 1 ») sont proposés, à vérifier avant de lancer.": "Зберігаєте рецепти в Tandoor? Під’єднайте робот до свого сервера: усі рецепти надходять у Toque щоночі та на запит. Налаштування, записані в кроках («5 хв/100 °C/швидкість 1»), пропонуються для перевірки перед запуском.",
   "Certificat du serveur Tandoor non reconnu : installez sur le robot l'autorité (CA) qui l'a signé.": "Сертифікат сервера Tandoor не розпізнано: встановіть на робот центр (CA), який його підписав.",
-  "Certificat du serveur Tandoor non reconnu": "Сертифікат сервера Tandoor не розпізнано"
+  "Certificat du serveur Tandoor non reconnu": "Сертифікат сервера Tandoor не розпізнано",
+  "Source": "Джерело"
 }
