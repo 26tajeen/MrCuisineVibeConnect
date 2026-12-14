@@ -22,6 +22,7 @@ import app.toque.core.recipes.PermittedSetting
 import app.toque.core.recipes.Portions
 import app.toque.core.time.KitchenTimerList
 import app.toque.core.recipes.Recipe
+import app.toque.core.recipes.RecipeFinish
 import app.toque.core.recipes.Step
 import app.toque.core.recipes.StepDurations
 import app.toque.core.recipes.StepIngredients
@@ -47,6 +48,10 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
     companion object {
         /** Début des clés gardées pour l'étape [i] de la recette [id] (« J'ai vérifié ce réglage », « Utiliser … »). */
         fun stepKey(id: String, i: Int): String = "$id|$i|"
+
+        /** Tare au couvercle enlevé : écart toléré autour de zéro, et poids du couvercle au moins (balance sous zéro). */
+        private const val LID_TARE_SLACK_G = 15
+        private const val LID_MIN_G = 100
 
         /**
          * Un téléphone vient d'écrire la recette [id] : aux rangs [steps], un réglage a été tapé ou changé, ou une
@@ -102,6 +107,19 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
     private fun machine(i: Int): StepMachine? = adopted[i] ?: recipe.steps.getOrNull(i)?.machine
     /** Bip de pesée : armé tant que le poids est sous la quantité, joué une fois en l'atteignant. */
     private var weighArmed = false
+    /** Tare refaite en enlevant le couvercle (#175) : étape où c'est fait (une fois), attente du poids posé. */
+    private var lidTareStep = -1
+    private var lidTarePending = false
+    private var lastLidOpen: Boolean? = null
+    /** Dernier poids lu couvercle fermé : la tare n'est refaite que si rien n'avait été versé. */
+    private var closedWeightG = 0
+    /** Durée écrite dans le texte des étapes à la main (« laisser reposer 10 min »), lue une fois ; 0 sans. */
+    private val handSeconds: IntArray by lazy {
+        IntArray(recipe.steps.size) { i -> recipe.steps[i].let { st -> if (st.machine == null) StepDurations.find(st.text) ?: 0 else 0 } }
+    }
+    private val finishFormat by lazy { android.text.format.DateFormat.getTimeFormat(c) }
+    /** Minute de fin estimée affichée (-1 : rien, -2 : pas encore calculée). */
+    private var finishShownMin = -2L
     /** Cuisson déjà comptée (« Récentes », « Les plus cuisinées ») pendant cet écran. */
     private var counted = false
 
@@ -130,6 +148,8 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
 
     private lateinit var segments: LinearLayout
     private lateinit var counter: TextView
+    /** « fin estimée vers 20:10 », à côté du numéro d'étape (#175). */
+    private lateinit var finish: TextView
     private lateinit var text: TextView
     private lateinit var weighBox: LinearLayout
     private lateinit var weighLabel: TextView
@@ -153,6 +173,8 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
         // « Ingrédients » à côté du numéro d'étape, sur les étapes machine (le panneau d'une étape à la main a le sien).
         val counterRow = Ui.horizontal(c)
         counterRow.addView(counter, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        finish = Ui.text(c, "", 17f, Ui.TEXT2).apply { visibility = View.GONE }
+        counterRow.addView(finish, Ui.lp(Ui.WRAP, Ui.WRAP, l = 12))
         ingredientsBtn = Ui.button(c, tr("Ingrédients"), Ui.Style.GHOST, Icon.Kind.BOOK, height = 56, textSize = 17f) {
             IngredientsCard.show(a, recipe)
         }
@@ -259,6 +281,7 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
         hotAsked.clear()
         index = i
         weighArmed = false
+        lidTarePending = false
         a.prefs.guidedRecipe = recipe.id
         a.prefs.guidedStep = index
         autoTare()
@@ -275,6 +298,52 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
         if (recipe.steps.getOrNull(index)?.weigh == null || !a.prefs.autoTareSteps) return
         if (!s.ready || s.busy || (a.prefs.requireBowl && !s.bowlDetected)) return
         a.machine.tare(auto = true)
+    }
+
+    /**
+     * Étape de pesée commencée couvercle fermé : en l'enlevant, la balance affiche le poids du couvercle en négatif
+     * (#175, spocky). La tare est refaite une fois par étape, quand le poids s'est posé sous zéro, et seulement si
+     * rien n'avait été versé couvercle fermé ni depuis. Mêmes conditions que [autoTare].
+     */
+    private fun lidTare(s: Snapshot, weighStep: Boolean) {
+        if (!s.hasSample) return
+        val opened = lastLidOpen == false && s.lidOpen
+        lastLidOpen = s.lidOpen
+        if (!s.lidOpen) {
+            lidTarePending = false
+            closedWeightG = s.weightG
+            return
+        }
+        if (opened) lidTarePending = weighStep && a.prefs.autoTareSteps && lidTareStep != index &&
+            Math.abs(closedWeightG) <= LID_TARE_SLACK_G
+        if (!lidTarePending) return
+        // Quelque chose a été versé : la tare l'effacerait.
+        if (s.weightG > LID_TARE_SLACK_G) {
+            lidTarePending = false
+            return
+        }
+        if (s.weightG > -LID_MIN_G || !s.scaleStable || !s.ready || s.busy || (a.prefs.requireBowl && !s.bowlDetected)) return
+        lidTarePending = false
+        lidTareStep = index
+        a.machine.tare(auto = true)
+    }
+
+    /** « fin estimée vers 20:10 » : l'heure du robot plus le temps connu qui reste ([RecipeFinish]). */
+    private fun showFinish(s: Snapshot) {
+        if (!::finish.isInitialized) return
+        val n = recipe.steps.size
+        val running = launchedStep >= 0 && s.jobActive && s.state != JobState.FINISHED && s.state != JobState.ABORTED
+        val left = if (n == 0) 0L else RecipeFinish.remainingSeconds(index, n, { machine(it)?.seconds ?: 0 }, { handSeconds[it] }, done,
+            if (running) launchedStep until launchedStep + launchedCount else null, if (running) s.remainingMs / 1000 else 0)
+        val minute = if (left <= 0 || !app.toque.TimeSync.plausible()) -1L else (System.currentTimeMillis() + left * 1000) / 60_000L
+        if (minute == finishShownMin) return
+        finishShownMin = minute
+        if (minute < 0) {
+            finish.visibility = View.GONE
+            return
+        }
+        finish.text = tr("fin estimée vers %s", finishFormat.format(java.util.Date(minute * 60_000L)))
+        finish.visibility = View.VISIBLE
     }
 
     private fun render() {
@@ -295,6 +364,7 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
         }
         val step = recipe.steps[index]
         counter.text = tr("ÉTAPE %d SUR %d", index + 1, n)
+        showFinish(a.snapshot)
         text.text = step.text.ifBlank { step.machine?.summary ?: "" }
         val w = step.weigh
         weighBox.visibility = if (w != null) View.VISIBLE else View.GONE
@@ -713,6 +783,8 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
 
     private fun showSnapshot(s: Snapshot) {
         val w = recipe.steps.getOrNull(index)?.weigh
+        lidTare(s, w != null)
+        showFinish(s)
         if (w != null) {
             weighValue.text = if (s.hasSample) "${s.weightG} g" else "—"
             weighBar.progress = if (w.grams > 0) s.weightG.toFloat() / w.grams else 0f

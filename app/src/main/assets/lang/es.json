@@ -1137,5 +1137,7 @@
   "Vous hébergez vos recettes avec Tandoor ? Reliez le robot à votre serveur : toutes ses recettes arrivent dans Toque, chaque nuit et à la demande. Les réglages écrits dans les étapes (« 5 min/100 °C/vitesse 1 ») sont proposés, à vérifier avant de lancer.": "¿Guardas tus recetas en Tandoor? Vincula el robot a tu servidor: todas sus recetas llegan a Toque, cada noche y cuando lo pidas. Los ajustes escritos en los pasos («5 min/100 °C/velocidad 1») se proponen, para revisar antes de empezar.",
   "Certificat du serveur Tandoor non reconnu : installez sur le robot l'autorité (CA) qui l'a signé.": "Certificado del servidor Tandoor no reconocido: instala en el robot la autoridad (CA) que lo firmó.",
   "Certificat du serveur Tandoor non reconnu": "Certificado del servidor Tandoor no reconocido",
-  "Source": "Origen"
+  "Source": "Origen",
+  "fin %s": "fin %s",
+  "fin estimée vers %s": "fin estimado hacia las %s"
 }

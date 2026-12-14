@@ -383,6 +383,11 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
     private val state = Ui.ellipsize(Ui.text(a, "", 16f, Ui.TEXT2))
     /** Rapetissé plutôt que coupé quand les pastilles prennent la place (libellés longs, trois pastilles). */
     private val time = Ui.fitText(a, 40f, 24f, Ui.TEXT, Ui.LIGHT)
+    /** Heure de fin du programme en cours, en petit à côté du temps restant (#175, spocky). */
+    private val endAt = Ui.text(a, "", 16f, Ui.TEXT2).apply { visibility = View.GONE }
+    private val timeFormat = android.text.format.DateFormat.getTimeFormat(a)
+    /** Minute de fin affichée (-1 : rien) : le texte ne change qu'avec elle, pas à chaque état de la base. */
+    private var endShownMin = -1L
     private val progress = ProgressLine(a)
     private val chips = Ui.horizontal(a)
     private val speedChip = Ui.chip(a, "", Icon.Kind.SPEED, Ui.TEXT)
@@ -422,7 +427,10 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         left.addView(state, Ui.lp(t = 4))
         jobRow.addView(left, LinearLayout.LayoutParams(Ui.u(210), Ui.WRAP))
         val mid = Ui.vertical(a, Gravity.CENTER_HORIZONTAL)
-        mid.addView(time, Ui.lp(Ui.WRAP, Ui.WRAP))
+        val timeRow = Ui.horizontal(a, Gravity.BOTTOM)
+        timeRow.addView(time, Ui.lp(Ui.WRAP, Ui.WRAP))
+        timeRow.addView(endAt, Ui.lp(Ui.WRAP, Ui.WRAP, l = 10, b = 6))
+        mid.addView(timeRow, Ui.lp(Ui.WRAP, Ui.WRAP))
         mid.addView(progress, Ui.lp(Ui.MATCH, Ui.u(6), t = 6))
         jobRow.addView(mid, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { leftMargin = Ui.u(10); rightMargin = Ui.u(16) })
         chips.addView(speedChip, Ui.lp(Ui.WRAP, Ui.WRAP, r = 8))
@@ -495,6 +503,7 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
             removeCallbacks(turboFrame)
             postOnAnimation(turboFrame)
             setButtons(running = false, ended = false, turbo = true, preheating = false)
+            showEnd(-1L)
             return
         }
         Ui.setText(label, s.jobLabel)
@@ -522,6 +531,8 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         }
         if (state.currentTextColor != stCol) state.setTextColor(stCol)
         Ui.setText(time, if (st == JobState.FINISHED) "00:00" else Ui.clock(s.remainingMs))
+        // Seulement quand le temps décompte vraiment : pas pendant un préchauffage, une pause ou un arrêt.
+        showEnd(if (st == JobState.RUNNING && !s.preheating && !s.waitingStop) s.remainingMs else -1L)
         progress.progress = if (s.totalMs > 0) s.elapsedMs.toFloat() / s.totalMs else 0f
         progress.color = if (s.jobTempLevel > 0) Ui.ACCENT else Ui.COOL
         Ui.setText(Ui.chipText(speedChip), when {
@@ -537,6 +548,23 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         if (dirChip.visibility != dirVis) dirChip.visibility = dirVis
         val ended = st == JobState.FINISHED || st == JobState.ABORTED
         setButtons(running = st != JobState.PAUSED, ended = ended, turbo = false, preheating = s.preheating)
+    }
+
+    /** « fin 19:42 » : l'heure du robot plus [remainingMs] ; rien sans temps restant ou avec une horloge pas réglée. */
+    private fun showEnd(remainingMs: Long) {
+        if (remainingMs <= 0 || !app.toque.TimeSync.plausible()) {
+            if (endShownMin != -1L) {
+                endShownMin = -1L
+                endAt.visibility = View.GONE
+            }
+            return
+        }
+        val end = System.currentTimeMillis() + remainingMs
+        val minute = end / 60_000L
+        if (minute == endShownMin) return
+        endShownMin = minute
+        endAt.text = tr("fin %s", timeFormat.format(java.util.Date(end)))
+        endAt.visibility = View.VISIBLE
     }
 
     /** Décompte du Turbo : les secondes entières qui restent (3, 2, 1) et la barre, pleine au départ, qui se vide. */
