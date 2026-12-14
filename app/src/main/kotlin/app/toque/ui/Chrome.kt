@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
+import android.widget.TextView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import app.toque.Prefs
@@ -341,6 +342,53 @@ class TopBar(private val a: MainActivity) : LinearLayout(a) {
 }
 
 /** Fine barre de progression arrondie. */
+/**
+ * Le temps restant de la barre machine, centré, et l'heure de fin ([end]) à sa droite seulement si les deux tiennent
+ * sans que le temps rapetisse (« 1:23:45 » avec trois pastilles, ou une langue aux mots longs : le temps passe d'abord).
+ * [time] est un [Ui.fitText] : mesuré avec moins de place, il rapetisse ; sa taille de départ dit s'il l'a fait.
+ */
+private class TimeRow(c: Context, private val time: TextView, private val end: TextView, private val gap: Int, private val lift: Int) :
+    android.view.ViewGroup(c) {
+    private val fullPx = time.textSize
+    private var showEnd = false
+
+    init {
+        addView(time)
+        addView(end)
+    }
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val avail = View.MeasureSpec.getSize(widthSpec)
+        val bounded = View.MeasureSpec.getMode(widthSpec) != View.MeasureSpec.UNSPECIFIED
+        val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        showEnd = false
+        if (end.visibility != View.GONE) {
+            end.measure(free, free)
+            val room = avail - end.measuredWidth - gap
+            if (!bounded || room > 0) {
+                time.measure(if (bounded) View.MeasureSpec.makeMeasureSpec(room, View.MeasureSpec.AT_MOST) else free, free)
+                showEnd = time.textSize >= fullPx
+            }
+        }
+        if (!showEnd) time.measure(if (bounded) View.MeasureSpec.makeMeasureSpec(avail, View.MeasureSpec.AT_MOST) else free, free)
+        val w = time.measuredWidth + if (showEnd) gap + end.measuredWidth else 0
+        val h = maxOf(time.measuredHeight, if (showEnd) end.measuredHeight + lift else 0)
+        setMeasuredDimension(resolveSize(w, widthSpec), resolveSize(h, heightSpec))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val width = r - l
+        val height = b - t
+        val total = time.measuredWidth + if (showEnd) gap + end.measuredWidth else 0
+        var x = maxOf(0, (width - total) / 2)
+        time.layout(x, height - time.measuredHeight, x + time.measuredWidth, height)
+        if (showEnd) {
+            x += time.measuredWidth + gap
+            end.layout(x, height - lift - end.measuredHeight, x + end.measuredWidth, height - lift)
+        } else end.layout(0, 0, 0, 0)
+    }
+}
+
 class ProgressLine(c: Context) : View(c) {
     var progress = 0f
         set(v) {
@@ -427,13 +475,7 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         left.addView(state, Ui.lp(t = 4))
         jobRow.addView(left, LinearLayout.LayoutParams(Ui.u(210), Ui.WRAP))
         val mid = Ui.vertical(a, Gravity.CENTER_HORIZONTAL)
-        // L'heure de fin garde sa place sur une ligne ; le temps restant prend le reste, centré, et rapetisse au besoin
-        // (« 1:23:45 » avec trois pastilles).
-        val timeRow = Ui.horizontal(a, Gravity.BOTTOM)
-        time.gravity = Gravity.CENTER_HORIZONTAL
-        timeRow.addView(time, Ui.lp(0, Ui.WRAP, 1f))
-        timeRow.addView(endAt, Ui.lp(Ui.WRAP, Ui.WRAP, l = 8, b = 6))
-        mid.addView(timeRow, Ui.lp(Ui.MATCH, Ui.WRAP))
+        mid.addView(TimeRow(a, time, endAt, Ui.u(8), Ui.u(6)), Ui.lp(Ui.MATCH, Ui.WRAP))
         mid.addView(progress, Ui.lp(Ui.MATCH, Ui.u(6), t = 6))
         jobRow.addView(mid, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { leftMargin = Ui.u(10); rightMargin = Ui.u(16) })
         chips.addView(speedChip, Ui.lp(Ui.WRAP, Ui.WRAP, r = 8))
