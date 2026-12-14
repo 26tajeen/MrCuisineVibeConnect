@@ -1136,5 +1136,6 @@
   "Toutes les recettes de votre serveur Tandoor arrivent sur le robot, en lecture seule. Le robot et le serveur doivent être sur le même réseau, ou le serveur joignable depuis Internet.": "Totes les receptes del teu servidor Tandoor arriben al robot, només de lectura. El robot i el servidor han de ser a la mateixa xarxa, o el servidor accessible des d'Internet.",
   "Vous hébergez vos recettes avec Tandoor ? Reliez le robot à votre serveur : toutes ses recettes arrivent dans Toque, chaque nuit et à la demande. Les réglages écrits dans les étapes (« 5 min/100 °C/vitesse 1 ») sont proposés, à vérifier avant de lancer.": "Tens les teves receptes a Tandoor? Vincula el robot al teu servidor: totes les seves receptes arriben a Toque, cada nit i quan ho demanis. Els ajustos escrits als passos («5 min/100 °C/velocitat 1») es proposen, per revisar abans de començar.",
   "Certificat du serveur Tandoor non reconnu : installez sur le robot l'autorité (CA) qui l'a signé.": "Certificat del servidor Tandoor no reconegut: instal·la al robot l'autoritat (CA) que l'ha signat.",
-  "Certificat du serveur Tandoor non reconnu": "Certificat del servidor Tandoor no reconegut"
+  "Certificat du serveur Tandoor non reconnu": "Certificat del servidor Tandoor no reconegut",
+  "Source": "Origen"
 }

@@ -13,6 +13,7 @@ import app.toque.core.robot.RobotProfiles
 import app.toque.machine.MachineClient
 import app.toque.recipes.RecipeRepo
 import app.toque.ui.MainActivity
+import java.util.Locale
 import javax.net.ssl.HttpsURLConnection
 
 open class ToqueApp : Application() {
@@ -36,7 +37,7 @@ open class ToqueApp : Application() {
         prefs = Prefs(this)
         log = Logbook(this)
         LanguageFiles.install(this, log)
-        I18n.select(LanguageFiles.resolve(prefs.language).code)
+        I18n.select(I18n.resolve(prefs.language, Locale.getDefault().language).code)
         app.toque.ui.Ui.applyPreferences(prefs)
         // Robot choisi : lu par le cœur (recettes, réglages proposés), dans les deux processus.
         RobotProfiles.active = prefs.robot
@@ -47,6 +48,8 @@ open class ToqueApp : Application() {
             log.write("tls", "racines supplémentaires non chargées : $e")
         }
         if (!isMainProcess()) return
+        // Nouvelle langue d'interface (italien, portugais…) : le catalogue Lidl déjà téléchargé reste le même.
+        app.toque.recipes.OnlineSync.keepCatalogueLanguage(this, prefs, log)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {

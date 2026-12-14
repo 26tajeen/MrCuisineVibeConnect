@@ -41,7 +41,7 @@ class OnlineSync(private val context: Context, private val prefs: Prefs, private
     } catch (_: Exception) {
         "?"
     }
-    private val indexFile = File(context.filesDir, "recettes-en-ligne.json")
+    private val indexFile = File(context.filesDir, INDEX)
 
     fun sync(progress: (String) -> Unit = {}): LidlSync.Report {
         if (!running.compareAndSet(false, true)) return LidlSync.Report(false, tr("Synchronisation déjà en cours"))
@@ -312,6 +312,41 @@ class OnlineSync(private val context: Context, private val prefs: Prefs, private
             } finally {
                 if (!keepAlive) c.disconnect()
             }
+        }
+    }
+
+    companion object {
+        private const val INDEX = "recettes-en-ligne.json"
+        private val INDEX_LANGUAGE = Regex("\"language\"\\s*:\\s*\"([^\"]*)\"")
+        private val INDEX_HAS_RECIPES = Regex("\"recipes\"\\s*:\\s*\\{\\s*\"")
+
+        /**
+         * Au démarrage (processus de l'interface) : garde la langue du catalogue Lidl déjà téléchargé quand une
+         * nouvelle langue d'interface l'aurait changée seule ([McOnline.keptCatalogueLanguage]). Ne lit que le début
+         * de l'index (la langue est écrite en premier), et seulement si les deux réglages sont sur « auto ».
+         */
+        fun keepCatalogueLanguage(context: Context, prefs: Prefs, log: Logbook) {
+            val ui = prefs.language
+            val recipes = prefs.recipeLanguage
+            if ((ui.isNotBlank() && ui != I18n.AUTO) || (recipes.isNotBlank() && recipes.trim() != "auto")) return
+            val head = try {
+                File(context.filesDir, INDEX).takeIf { it.isFile }?.inputStream()?.use { input ->
+                    val buf = ByteArray(512)
+                    var n = 0
+                    while (n < buf.size) {
+                        val r = input.read(buf, n, buf.size - n)
+                        if (r < 0) break
+                        n += r
+                    }
+                    String(buf, 0, n, Charsets.UTF_8)
+                }
+            } catch (_: Exception) {
+                null
+            } ?: return
+            val language = INDEX_LANGUAGE.find(head)?.groupValues?.get(1) ?: return
+            val kept = McOnline.keptCatalogueLanguage(ui, I18n.code, recipes, language, INDEX_HAS_RECIPES.containsMatchIn(head)) ?: return
+            prefs.recipeLanguage = kept
+            log.write("synchro", "langue des recettes gardée : $kept (interface ${I18n.code})")
         }
     }
 
