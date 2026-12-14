@@ -384,7 +384,7 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
     /** Rapetissé plutôt que coupé quand les pastilles prennent la place (libellés longs, trois pastilles). */
     private val time = Ui.fitText(a, 40f, 24f, Ui.TEXT, Ui.LIGHT)
     /** Heure de fin du programme en cours, en petit à côté du temps restant (#175, spocky). */
-    private val endAt = Ui.text(a, "", 16f, Ui.TEXT2).apply { visibility = View.GONE }
+    private val endAt = Ui.text(a, "", 16f, Ui.TEXT2).apply { setSingleLine(true); visibility = View.GONE }
     private val timeFormat = android.text.format.DateFormat.getTimeFormat(a)
     /** Minute de fin affichée (-1 : rien) : le texte ne change qu'avec elle, pas à chaque état de la base. */
     private var endShownMin = -1L
@@ -427,10 +427,13 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         left.addView(state, Ui.lp(t = 4))
         jobRow.addView(left, LinearLayout.LayoutParams(Ui.u(210), Ui.WRAP))
         val mid = Ui.vertical(a, Gravity.CENTER_HORIZONTAL)
+        // L'heure de fin garde sa place sur une ligne ; le temps restant prend le reste, centré, et rapetisse au besoin
+        // (« 1:23:45 » avec trois pastilles).
         val timeRow = Ui.horizontal(a, Gravity.BOTTOM)
-        timeRow.addView(time, Ui.lp(Ui.WRAP, Ui.WRAP))
-        timeRow.addView(endAt, Ui.lp(Ui.WRAP, Ui.WRAP, l = 10, b = 6))
-        mid.addView(timeRow, Ui.lp(Ui.WRAP, Ui.WRAP))
+        time.gravity = Gravity.CENTER_HORIZONTAL
+        timeRow.addView(time, Ui.lp(0, Ui.WRAP, 1f))
+        timeRow.addView(endAt, Ui.lp(Ui.WRAP, Ui.WRAP, l = 8, b = 6))
+        mid.addView(timeRow, Ui.lp(Ui.MATCH, Ui.WRAP))
         mid.addView(progress, Ui.lp(Ui.MATCH, Ui.u(6), t = 6))
         jobRow.addView(mid, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { leftMargin = Ui.u(10); rightMargin = Ui.u(16) })
         chips.addView(speedChip, Ui.lp(Ui.WRAP, Ui.WRAP, r = 8))
