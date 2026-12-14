@@ -19,7 +19,7 @@ it going.
 
 | Robot | Label under the robot | Status | How to install |
 |---|---|---|---|
-| Monsieur Cuisine **Connect** | SKMC 1200 (A1, B2, C3, D4) | Supported | [AI agent](AGENTS.md) or [install guide](docs/INSTALLATION.md), then `Toque-x.y.z.apk`. Every D4 and some C3 have the board of the SKMC 1100 A1 (`spm188a`): same extra step as the next line; the install script reads the board and says which one it sees ([#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)) |
+| Monsieur Cuisine **Connect** | SKMC 1200 (A1, B2, C3, D4, E5) | Supported | [AI agent](AGENTS.md) or [install guide](docs/INSTALLATION.md), then `Toque-x.y.z.apk`. Every D4 and E5 and some C3 have the board of the SKMC 1100 A1 (`spm188a`): same extra step as the next line; the install script reads the board and says which one it sees ([#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)) |
 | Monsieur Cuisine **Connect** | SKMC 1100 A1 | Supported | Same, with one more step, `own-twrp`: TWRP rebuilt around the robot's own kernel ([#10](https://github.com/Wuki60/MrCuisineVibeConnect/issues/10)) |
 | Monsieur Cuisine **Smart** | SKMS 1200 (A1, MediaTek board, Android 8.1) | **In test**: tested by Smart owners, reports in [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59) | [Smart guide](docs/SMART.en.md), then `Toque-smart-x.y.z.apk` |
 | Monsieur Cuisine **Smart** | SKMS 1200 C1 (Allwinner board, Android 10) | **Not supported yet** | Other hardware: the Smart guide does not apply to it ([#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59)) |
@@ -124,8 +124,8 @@ two steps that need MediaTek download mode, and TWRP writes the rest.
 1. Install [Homebrew](https://brew.sh), then `brew install python libusb` and `xcode-select --install`.
 2. Get a **USB-A ↔ USB-A** cable; on a Mac with only USB-C ports, add a **USB-C → USB-A adapter**.
 3. From the repository folder, run the steps in order, each when the previous one says so:
-   `bash tools/setup/toque-setup.sh prepare`, then `backup`, `flash-twrp` (on an SKMC 1100 A1 or
-   SKMC 1200 D4, `own-twrp` first), `root`, `flash-root`, `android`, `install`, and optionally `wifi`.
+   `bash tools/setup/toque-setup.sh prepare`, then `backup`, `flash-twrp` (on an SKMC 1100 A1,
+   SKMC 1200 D4 or E5, `own-twrp` first), `root`, `flash-root`, `android`, `install`, and optionally `wifi`.
    `bash tools/setup/toque-setup.sh status` shows where you are.
 4. **Keep a copy of `~/Toque/backup/`** (USB stick or cloud): it is your way back.
 
