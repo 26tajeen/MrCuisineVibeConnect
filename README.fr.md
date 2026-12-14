@@ -178,6 +178,8 @@ distributions pas encore essayées.
   recettes importées. Le robot ne garde qu'un jeton (« Toque (robot) », révocable dans Mealie), jamais
   le mot de passe. Les mots que Toque lit dans les étapes, et les pesées qu'il propose (« Ajouter 20 g
   d'huile d'olive ») : [docs/MEALIE.md](docs/MEALIE.md).
+- **Recettes écrites dans un fichier** : le format JSON d'une recette Toque, avec un exemple, et comment
+  l'importer sur le robot : [docs/RECIPES.md](docs/RECIPES.md).
 - **Auteur, notes et avis** : chaque recette affiche qui l'a publiée et sa note sur le site, et la
   fiche charge les commentaires des utilisateurs (avec les réponses de Monsieur Cuisine).
 - **Recherche qui marche** : insensible aux accents, aux pluriels et aux fautes de frappe

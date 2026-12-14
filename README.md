@@ -173,6 +173,8 @@ distributions not tested yet.
   suggested and must be checked before they start, like imported recipes. Only a token of the robot is
   kept ("Toque (robot)", revocable in Mealie), never the password. The words Toque reads in the steps,
   and the weighings it suggests ("Add 20 g olive oil"): [docs/MEALIE.en.md](docs/MEALIE.en.md).
+- **Recipes written in a file**: the JSON format of a Toque recipe, with an example, and how to import it
+  on the robot: [docs/RECIPES.en.md](docs/RECIPES.en.md).
 - **Author, ratings and reviews**: each recipe shows who published it and its rating on the site,
   and the recipe page loads the users' comments (with Monsieur Cuisine's replies).
 - **Search that works**: ignores accents, plurals and typos ("bechamle", "risoto"), in any alphabet
