@@ -286,7 +286,7 @@ class RecipesScreen(
     }
 
     private fun refreshSourceBtn() {
-        val active = selection.user || selection.community || selection.mealie
+        val active = selection.user || selection.community || selection.mealie || selection.tandoor
         val r = 32f
         sourceBtn.background = if (active) Ui.pressable(Ui.round(Ui.ACCENT, r), r)
         else Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
@@ -297,11 +297,11 @@ class RecipesScreen(
 
     private fun sourceOptions(): List<SourceOpt> {
         val out = ArrayList<SourceOpt>()
-        out += SourceOpt(tr("Toutes"), { !it.user && !it.community && !it.mealie },
-            { it.copy(user = false, community = false, mealie = false) })
+        out += SourceOpt(tr("Toutes"), { !it.user && !it.community && !it.mealie && !it.tandoor },
+            { it.copy(user = false, community = false, mealie = false, tandoor = false) })
         for (ch in selection.chips(a.app.recipes.index)) {
             when (ch.kind) {
-                RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.MEALIE ->
+                RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.MEALIE, RecipeChip.Kind.TANDOOR ->
                     out += SourceOpt(ch.label, { it.isOn(ch) }, { if (it.isOn(ch)) it else it.tap(ch) })
                 else -> {}
             }
@@ -404,7 +404,8 @@ class RecipesScreen(
 
     private fun visibleChips(): List<RecipeChip> =
         selection.chips(a.app.recipes.index).filter {
-            it.kind != RecipeChip.Kind.USER && it.kind != RecipeChip.Kind.COMMUNITY && it.kind != RecipeChip.Kind.MEALIE
+            it.kind != RecipeChip.Kind.USER && it.kind != RecipeChip.Kind.COMMUNITY && it.kind != RecipeChip.Kind.MEALIE &&
+                it.kind != RecipeChip.Kind.TANDOOR
         }
 
     private fun buildChips() {
