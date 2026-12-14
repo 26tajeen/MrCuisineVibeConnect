@@ -27,6 +27,7 @@ open class ToqueApp : Application() {
     val site: app.toque.site.SiteAccount by lazy { app.toque.site.SiteAccount(this) }
     /** Serveur Mealie relié (recettes auto-hébergées, en lecture seule). */
     val mealie: app.toque.mealie.MealieAccount by lazy { app.toque.mealie.MealieAccount(this) }
+    val tandoor: app.toque.tandoor.TandoorAccount by lazy { app.toque.tandoor.TandoorAccount(this) }
     /** Toque Compagnon (téléphones sur le Wi-Fi) ; processus de l'interface seulement, null s'il n'a pas pu démarrer. */
     var companion: RobotCompanion? = null
         private set
