@@ -68,7 +68,8 @@
 > 2. Surcharge de `/system/lib/librx_serial_port_jni.so` neutralisant `serialConfigVminVtime` pour éviter
 >    que le service système CVTE ne remette `/dev/ttyS2` à `min=128 time=1` toutes les 5 s.
 > Testé sur un vrai C1 sous SELinux `Enforcing` (cuisson manuelle, chauffe, balance/couvercle/bol,
-> redémarrage à froid) ; faites vos retours dans [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59).
+> redémarrage à froid) ; voir le [guide de root SKMS 1200 C1 (en anglais)](SMART-C1-ROOT.en.md) et
+> faites vos retours dans [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59).
 
 ## Installer
 
