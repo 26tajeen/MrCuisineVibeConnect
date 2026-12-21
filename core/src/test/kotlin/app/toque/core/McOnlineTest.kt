@@ -125,14 +125,14 @@ class McOnlineTest {
 
     @Test fun emptyAndRepeatedStepsOfTheSite() {
         // Relevé sur des fiches réelles : étapes « Mode » sans texte ni réglage, pesée sans texte
-        // (celle de l'étape d'avant, ou la même une deuxième fois), texte répété deux fois de suite.
+        // (à part, ou ignorée si c'est la même une deuxième fois), texte répété deux fois de suite.
         fun scale(order: Int, g: Int, text: String? = null) = """{"order":$order,"name":"${text ?: "Mode"}","description":${text?.let { "\"$it\"" } ?: "null"},
             "deviceSetting":{"mode":"scale","settings":[{"order":0,"temperature":0,"weight":$g}]}}"""
         fun plain(order: Int, text: String?) = """{"order":$order,"name":"${text ?: "Mode"}","description":${text?.let { "\"$it\"" } ?: "null"},"deviceSetting":null}"""
         fun mix(order: Int, s: Int) = """{"order":$order,"name":"Mode","description":null,"deviceSetting":{"mode":"customized","reverse":false,
             "settings":[{"order":0,"speed":5,"speedFloat":5,"temperature":0,"time":$s}]}}"""
         val raw = listOf(
-            plain(0, "Wlać 100\u00a0g wody."), scale(1, 100), scale(1, 100),     // pesée de l'étape d'avant, puis une autre
+            plain(0, "Wlać 100\u00a0g wody."), scale(1, 100),                    // même poids cité : reste à part
             scale(2, 30, "Dodać 30 g oliwy."), scale(3, 30),                       // la même pesée deux fois
             plain(4, null), """{"order":5,"name":"Step","description":"","deviceSetting":null}""",                                      // rien à dire
             scale(6, 15), scale(6, 15),                                            // deux pesées seules
@@ -151,7 +151,7 @@ class McOnlineTest {
         assertEquals(listOf("Wlać 100\u00a0g wody.", "Peser 100 g", "Dodać 30 g oliwy.", "Peser 15 g", "Peser 15 g",
             "Pokroić kapustę.", "Pokroić kapustę.", "2 cebule (130 g) obrać.", "SLOW COOK", "Posypać natką.", "30 s · vitesse 5",
             "Dodać 50 g cukru i 50 g masła.", "Peser 50 g", "Odważyć 250 g żeberek.", "Odważyć 40 g skrobi."), s.map { it.text })
-        assertEquals(listOf(100, 100, 30, 15, 15, null, null, 130, null, null, null, 50, 50, 250, 40), s.map { it.weigh?.grams })
+        assertEquals(listOf(null, 100, 30, 15, 15, null, null, 130, null, null, null, 50, 50, 250, 40), s.map { it.weigh?.grams })
         assertEquals("", s[3].weigh!!.label)
         assertEquals(listOf(null, null, null, null, null, 10, 10, null, null, null, 30, null, null, null, null), s.map { it.machine?.seconds })
         assertTrue(s.none { it.text == "Mode" || it.weigh?.label == "Mode" })

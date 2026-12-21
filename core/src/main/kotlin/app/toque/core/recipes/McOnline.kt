@@ -333,7 +333,6 @@ object McOnline {
         // n'est pas montrée, mais le réglage qui la suit n'est pas rattaché à l'étape d'avant.
         var lost = false
         // Pesées rattachées ici à l'étape d'avant (pas venues du site avec son texte).
-        val attachedWeighs = HashSet<Int>()
         for (s in raw.sortedBy { it.int("order") ?: 0 }) {
             val description = s.str("description")?.trim().orEmpty()
             // « Mode », « Step » : nom par défaut d'une étape sans texte, pas une consigne.
@@ -361,25 +360,18 @@ object McOnline {
                         if (label.isNotEmpty()) out += Step(label)
                         continue
                     }
-                    // Pesée sans texte juste après une étape dont le texte annonce ces grammes : c'est la
-                    // pesée de cette étape (rattachée), ou, si l'étape pèse déjà cette quantité venue du
-                    // site et ne la cite qu'une fois, la même pesée une deuxième fois (ignorée). Deux
-                    // pesées sans texte de suite restent deux pesées (deux ingrédients du même poids).
+                    // Pesée sans texte : une étape à part (« Peser %d g »), même si l'étape d'avant cite ces
+                    // grammes, rien ne dit que c'est le même ingrédient. Seule exception : l'étape d'avant
+                    // pèse déjà cette quantité venue du site et ne la cite qu'une fois, c'est la même pesée
+                    // une deuxième fois (ignorée). Deux pesées sans texte de suite restent deux pesées.
                     val previous = if (lost && k == 0) null else out.lastOrNull()
                     // Même texte et même pesée que l'étape d'avant : la même étape deux fois.
                     if (label.isNotEmpty() && previous != null && previous.machine == null && previous.text == label &&
                         previous.weigh?.grams == grams
                     ) continue
-                    val cited = if (label.isEmpty() && previous != null && previous.machine == null) gramsCount(previous.text, grams) else 0
-                    when {
-                        cited > 0 && previous!!.weigh == null -> {
-                            out[out.size - 1] = previous.copy(weigh = Weigh(previous.text.take(40), grams))
-                            attachedWeighs += out.size - 1
-                            continue
-                        }
-                        cited == 1 && previous!!.weigh!!.grams == grams && previous.weigh.label.isNotEmpty() &&
-                            out.size - 1 !in attachedWeighs -> continue
-                    }
+                    if (label.isEmpty() && previous != null && previous.machine == null && previous.weigh?.grams == grams &&
+                        previous.weigh?.label?.isNotEmpty() == true && gramsCount(previous.text, grams) == 1
+                    ) continue
                     // Sans texte, pas d'étiquette : l'écran affiche déjà « Peser %d g ».
                     out += Step(label.ifEmpty { tr("Peser %d g", grams) }, weigh = Weigh(label.take(40), grams))
                     continue
