@@ -13,7 +13,7 @@ class Icon(context: Context, var kind: Kind, color: Int) : View(context) {
         BACK, SEARCH, PLAY, PAUSE, STOP, THERMO, SPEED, CLOCK, REVERSE, SCALE, BOOK, STAR, STAR_FILLED,
         SETTINGS, PLUS, MINUS, CHECK, CLOSE, KNEAD, STEAM, FLAME, BOLT, SYNC, LID, WARNING, HOME, WHISK,
         CHEVRON, LINK, INFO, POT, TIMER, DROP, EDIT, TRASH, PEOPLE, DOWNLOAD, UPLOAD, GLOBE, BELL,
-        PHONE, WARNING_FILLED, SCREEN, KNOB, KEYBOARD_HIDE, COFFEE, FILTER, SORT,
+        PHONE, WARNING_FILLED, SCREEN, KNOB, KEYBOARD_HIDE, COFFEE, FILTER, SORT, MIC,
     }
 
     init {
@@ -86,6 +86,12 @@ class Icon(context: Context, var kind: Kind, color: Int) : View(context) {
             Kind.BACK -> { p.moveTo(14.5f, 5.5f); p.lineTo(8f, 12f); p.lineTo(14.5f, 18.5f); canvas.drawPath(p, stroke) }
             Kind.CHEVRON -> { p.moveTo(9f, 5f); p.lineTo(16f, 12f); p.lineTo(9f, 19f); canvas.drawPath(p, stroke) }
             Kind.SEARCH -> { canvas.drawCircle(10.5f, 10.5f, 6.5f, stroke); canvas.drawLine(15.5f, 15.5f, 20.5f, 20.5f, stroke) }
+            Kind.MIC -> {
+                rect.set(8.5f, 2.5f, 15.5f, 14f); canvas.drawRoundRect(rect, 3.5f, 3.5f, stroke)
+                rect.set(5f, 5f, 19f, 18f); canvas.drawArc(rect, 0f, 180f, false, stroke)
+                canvas.drawLine(12f, 18f, 12f, 21.5f, stroke)
+                canvas.drawLine(8.5f, 21.5f, 15.5f, 21.5f, stroke)
+            }
             Kind.PLAY -> { p.moveTo(7f, 4.5f); p.lineTo(19.5f, 12f); p.lineTo(7f, 19.5f); p.close(); canvas.drawPath(p, fill) }
             Kind.PAUSE -> { rect.set(6f, 5f, 10f, 19f); canvas.drawRoundRect(rect, 1f, 1f, fill); rect.set(14f, 5f, 18f, 19f); canvas.drawRoundRect(rect, 1f, 1f, fill) }
             Kind.STOP -> { rect.set(6f, 6f, 18f, 18f); canvas.drawRoundRect(rect, 2f, 2f, fill) }

@@ -209,7 +209,10 @@ data class Recipe(
     val servingUnit: String = "",
     /** Robots auxquels le site destine la recette (« MC2.0 », « MC3.0 ») ; vide si inconnu (recettes perso). */
     val devices: List<String> = emptyList(),
+    /** Recette créée ou révisée avec une IA : confirmation et départ séparés pour chaque étape machine. */
+    val aiGenerated: Boolean = false,
 ) {
+    val aiAssisted: Boolean get() = aiGenerated || UserRecipes.isAi(id)
     val machineSteps: Int get() = steps.count { it.machine != null }
     val allIngredients: List<Ingredient> get() = ingredients.flatMap { it.items }
 }
@@ -251,7 +254,7 @@ object RecipeCodec {
             if (s.reviewAlone) m["reviewAlone"] = true
             m
         },
-    )
+    ).apply { if (r.aiAssisted) put("aiGenerated", true) }
 
     fun fromMap(m: Map<String, Any?>, fallbackSource: RecipeSource = RecipeSource.IMPORTED): Recipe? {
         val title = m.str("title")?.trim().orEmpty()
@@ -304,6 +307,7 @@ object RecipeCodec {
             language = m.str("language")?.trim().orEmpty(),
             servingUnit = m.str("servingUnit")?.trim().orEmpty(),
             devices = m["devices"].list().mapNotNull { (it as? String)?.trim()?.takeIf { d -> d.isNotEmpty() } },
+            aiGenerated = m.bool("aiGenerated") == true || UserRecipes.isAi(id),
         )
     }
 
@@ -380,10 +384,13 @@ object CommunityRecipes {
 
 object UserRecipes {
     const val ID_PREFIX = "perso-"
+    const val AI_ID_PREFIX = "perso-ai_"
     /** Nom du fichier d'échange, dans le dossier Download du robot. */
     const val FILE_NAME = "toque-mes-recettes.json"
 
     fun isUser(id: String): Boolean = id.startsWith(ID_PREFIX)
+    fun isAi(id: String): Boolean = id.startsWith(AI_ID_PREFIX)
+    fun newAiId(): String = AI_ID_PREFIX + java.util.UUID.randomUUID().toString()
 
     fun newId(title: String, now: Long = System.currentTimeMillis()): String =
         ID_PREFIX + RecipeCodec.slug(title).take(32).trim('-') + "-" + java.lang.Long.toString(now, 36).takeLast(6)
@@ -397,7 +404,8 @@ object UserRecipes {
      * personnes choisi). La recette d'origine reste telle quelle.
      */
     fun copyOf(r: Recipe, now: Long = System.currentTimeMillis()): Recipe = r.copy(
-        id = newId(r.title, now),
+        id = if (r.aiAssisted) newAiId() else newId(r.title, now),
+        aiGenerated = r.aiAssisted,
         source = RecipeSource.USER,
         favorite = false,
         author = "",
@@ -409,7 +417,8 @@ object UserRecipes {
 
     /** Recette lue dans un fichier : toujours une recette perso. */
     fun imported(r: Recipe): Recipe = r.copy(
-        id = if (isUser(r.id)) r.id else ID_PREFIX + RecipeCodec.slug(r.id).take(40),
+        id = if (isUser(r.id)) r.id else (if (r.aiAssisted) AI_ID_PREFIX else ID_PREFIX) + RecipeCodec.slug(r.id).take(40),
+        aiGenerated = r.aiAssisted,
         source = RecipeSource.USER,
         favorite = false,
     )

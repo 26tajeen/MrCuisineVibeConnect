@@ -843,6 +843,12 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
     /** Supprime une recette perso, avec sa note, ses corrections, son favori et ses cuissons. */
     fun deleteUser(id: String) {
         if (!UserRecipes.isUser(id)) return
+        // L'image créée par l'IA pour cette recette part avec elle (les photos des autres sources ont leur propre ménage).
+        val aiImage = try { get(id)?.image.orEmpty() } catch (_: Exception) { "" }
+        if (app.toque.core.ai.AiRecipes.isImage(aiImage)) {
+            imageNames -= aiImage
+            exec.execute { File(imagesDir, aiImage).delete() }
+        }
         recipeCache.remove(id)
         adjustments.remove(id)
         cooked.remove(id)

@@ -23,6 +23,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.toque.Prefs
+import app.toque.ai.AiSettings
+import app.toque.core.ai.AiSearch
 import app.toque.core.i18n.I18n
 import app.toque.core.i18n.tr
 import app.toque.core.recipes.ChipSelection
@@ -84,6 +86,8 @@ class RecipesScreen(
     }
     private var sort = kept.sort
     private var query = ""
+    private var voiceSpec: AiSearch? = null
+    private var applyingVoice = false
     private var results: List<SearchIndex.Hit> = emptyList()
     /** Les résultats affichés correspondent au catalogue chargé (sinon : rien n'est encore connu). */
     private var resultsLoaded = false
@@ -99,11 +103,14 @@ class RecipesScreen(
     private lateinit var chips: LinearLayout
     private var filtersRow: View? = null
     private lateinit var grid: GridView
+    private lateinit var microphoneBtn: Icon
     private lateinit var sourceBtn: Icon
     private lateinit var sortButton: Icon
     private lateinit var empty: LinearLayout
     private lateinit var emptyIcon: View
     private lateinit var emptyText: TextView
+    private lateinit var generateBtn: View
+    private lateinit var changeSearchBtn: View
     private var refreshBtn: View? = null
     private lateinit var newRecipeBtn: Icon
     private val chipViews = ArrayList<View>()
@@ -153,6 +160,7 @@ class RecipesScreen(
                 override fun beforeTextChanged(s: CharSequence?, st: Int, c1: Int, a1: Int) {}
                 override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c1: Int) {}
                 override fun afterTextChanged(s: Editable?) {
+                    if (!applyingVoice) voiceSpec = null
                     query = s?.toString() ?: ""
                     clearBtn.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
                     refreshSort()
@@ -165,6 +173,12 @@ class RecipesScreen(
         field.addView(input, LinearLayout.LayoutParams(0, Ui.MATCH, 1f))
         field.addView(clear, LinearLayout.LayoutParams(Ui.u(52), Ui.u(52)))
         bar.addView(field, LinearLayout.LayoutParams(0, Ui.u(64), 1f))
+        microphoneBtn = roundActionBtn(Icon.Kind.MIC) { openVoiceSearch() }.also {
+            it.contentDescription = tr("Recherche vocale")
+            it.color = Ui.ON_ACCENT
+            it.background = Ui.pressable(Ui.round(Ui.ACCENT, 32f), 32f)
+            bar.addView(it, Ui.lp(Ui.u(64), Ui.u(64), l = 12))
+        }
         if (favorites) {
             // Favoris : reprendre tout de suite ceux du compte toqueapp.org (et les recettes du site).
             refreshBtn = Ui.button(c, tr("Actualiser"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 64, textSize = 18f) { refreshFavorites() }
@@ -225,6 +239,13 @@ class RecipesScreen(
         }
         emptyText = Ui.text(c, "", 21f, Ui.TEXT2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f) }
         empty.addView(emptyText, Ui.lp(Ui.u(640), Ui.WRAP, t = 16))
+        generateBtn = Ui.button(c, tr("Créer une recette IA"), Ui.Style.PRIMARY, Icon.Kind.BOLT, height = 60) { generate() }
+            .apply { visibility = View.GONE }
+        changeSearchBtn = Ui.button(c, tr("Modifier la recherche"), Ui.Style.GHOST, Icon.Kind.SEARCH, height = 52) {
+            a.showKeyboard(input)
+        }.apply { visibility = View.GONE }
+        empty.addView(generateBtn, Ui.lp(Ui.WRAP, Ui.WRAP, t = 16))
+        empty.addView(changeSearchBtn, Ui.lp(Ui.WRAP, Ui.WRAP, t = 8))
         body.addView(empty, Ui.flp())
         root.addView(body, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         // Un toucher de l'écran efface le cadre de la molette.
@@ -248,7 +269,7 @@ class RecipesScreen(
         (searchField.layoutParams as LinearLayout.LayoutParams).height = barH
         refreshBtn?.minimumHeight = barH
         val btnPad = Ui.u(if (visible) 14 else 18)
-        for (btn in listOf(sourceBtn, sortButton, newRecipeBtn)) {
+        for (btn in listOf(microphoneBtn, sourceBtn, sortButton, newRecipeBtn)) {
             (btn.layoutParams as LinearLayout.LayoutParams).apply { width = barH; height = barH }
             btn.setPadding(btnPad, btnPad, btnPad, btnPad)
         }
@@ -261,8 +282,9 @@ class RecipesScreen(
         grid.verticalSpacing = Ui.u(if (visible) 8 else 14)
         grid.setPadding(0, Ui.u(if (visible) 4 else 0), 0, Ui.u(if (visible) 8 else 20))
         adapter.notifyDataSetChanged()
-        if (visible && knob.shown && knob.index <= chips.childCount) knob.hide()
+        if (visible && knob.shown && knob.index < CHIPS_START + chipViews.size) knob.hide()
         if (knob.shown && framedCard >= 0) grid.post { follow(framedCard) }
+        refreshEmpty()
     }
 
     private fun refreshSort() {
@@ -282,7 +304,47 @@ class RecipesScreen(
 
     private fun openNewRecipe() {
         a.hideKeyboard()
-        a.push(RecipeEditScreen(a, UserRecipes.blank(), isNew = true))
+        if (!AiSettings(c).textReady) {
+            a.push(RecipeEditScreen(a, UserRecipes.blank(), isNew = true))
+            return
+        }
+        val card = Ui.card(c)
+        card.addView(Ui.button(c, tr("Nouvelle recette"), Ui.Style.SECONDARY, Icon.Kind.PLUS) {
+            a.closeOverlay()
+            a.push(RecipeEditScreen(a, UserRecipes.blank(), isNew = true))
+        })
+        card.addView(Ui.button(c, tr("Créer une recette IA"), Ui.Style.PRIMARY, Icon.Kind.BOLT) {
+            a.closeOverlay()
+            generate()
+        }, Ui.lp(t = 12))
+        a.showOverlay(card)
+    }
+
+    private fun openVoiceSearch() {
+        leaveField()
+        a.push(VoiceSearchScreen(a) { transcript ->
+            a.replace(AiRequestScreen(a, transcript, onSearch = { text, spec -> applyVoice(text, spec) },
+                automaticSearch = AiSettings(c).automatic))
+        })
+    }
+
+    private fun applyVoice(text: String, spec: AiSearch?) {
+        if (a.current !== this) return
+        selection = ChipSelection()
+        sort = RecipeSort.TITLE
+        keep()
+        applyingVoice = true
+        voiceSpec = spec
+        input.setText(text)
+        applyingVoice = false
+        leaveField()
+        buildChips()
+        search()
+    }
+
+    private fun generate() {
+        leaveField()
+        a.push(AiRequestScreen(a, query))
     }
 
     private fun refreshSourceBtn() {
@@ -421,8 +483,8 @@ class RecipesScreen(
         }
         // Pastilles ajoutées ou retirées (catalogue chargé) : le cadre repart de zéro ; sinon il reste sur la sienne.
         if (chipViews.size != before && knob.index >= 0) knob.reset()
-        else if (knob.shown && knob.index in 3 until (3 + chipViews.size)) {
-            KnobFocus.frame(chipViews[knob.index - 3], true, 40f, chipLit(knob.index - 3))
+        else if (knob.shown && knob.index in CHIPS_START until (CHIPS_START + chipViews.size)) {
+            KnobFocus.frame(chipViews[knob.index - CHIPS_START], true, 40f, chipLit(knob.index - CHIPS_START))
         }
         refreshSourceBtn()
         refreshSort()
@@ -455,17 +517,26 @@ class RecipesScreen(
         val q = query
         val sel = selection
         val order = sort
+        val spec = voiceSpec
         val repo = a.app.recipes
         val index = repo.index
         val loaded = repo.loaded
         refreshSort()
         searchExec.execute {
-            val hits = sel.select(index, q, order, { repo.recentIds() }, { repo.mostCookedIds() })
+            val hits = if (spec == null) sel.select(index, q, order, { repo.recentIds() }, { repo.mostCookedIds() })
+                else if (!index.full) emptyList()
+                else {
+                    val found = spec.select(index, sel.filter)
+                    if (sel.byUsage) {
+                        val byId = found.associateBy { it.entry.id }
+                        sel.select(index, "", order, { repo.recentIds() }, { repo.mostCookedIds() }).mapNotNull { byId[it.entry.id] }
+                    } else RecipeSort.apply(found, order)
+                }
             view.post {
                 if (gen != generation) return@post
                 // Autre liste : un cadre posé sur une recette repart de la première visible. La même
                 // (retour d'une recette) : il revient sur celle qu'on vient de quitter.
-                if (knob.index > chips.childCount && !sameRecipes(results, hits)) {
+                if (knob.index >= CHIPS_START + chipViews.size && !sameRecipes(results, hits)) {
                     knob.reset()
                     framedCard = -1
                 }
@@ -491,8 +562,15 @@ class RecipesScreen(
         empty.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
         // Ingrédients et étapes pas encore dans l'index (les deux secondes après le démarrage) : on attend sa réponse.
         val waitingFull = query.isNotBlank() && !repo.index.full
+        val settings = AiSettings(c)
+        val offer = results.isEmpty() && resultsLoaded && !waitingFull && query.isNotBlank() &&
+            settings.textReady && settings.offerRecipes && !compactCards
+        generateBtn.visibility = if (offer) View.VISIBLE else View.GONE
+        changeSearchBtn.visibility = if (offer) View.VISIBLE else View.GONE
+        if (!offer && knob.index == GENERATE_SLOT) knob.reset()
         emptyText.text = when {
             !resultsLoaded -> tr("Chargement…")
+            offer -> tr("Aucune recette adaptée")
             none && a.prefs.mode == Prefs.Mode.HARDWARE ->
                 tr("Les recettes Lidl apparaîtront après la première synchronisation.\nRéglages › Recettes › Lidl › Synchroniser.")
             none -> tr("Les recettes Lidl apparaîtront après la première synchronisation, une fois Toque installé sur le robot.")
@@ -606,10 +684,12 @@ class RecipesScreen(
      * Level 2: forward walks through recipes; backward walks to [entryCard], then jumps into sort/chips.
      */
     private inner class ListKnob : KnobFocus.Slots {
-        private val sourceSlot = 0
-        private val sortSlot = 1
-        private val newSlot = 2
-        private val chipsStart = 3
+        private val microphoneSlot = 0
+        private val sourceSlot = 1
+        private val sortSlot = 2
+        private val newSlot = 3
+        private val generateSlot = GENERATE_SLOT
+        private val chipsStart = CHIPS_START
         private val chipCount: Int get() = chipViews.size
         private val cardsStart: Int get() = chipsStart + chipCount
         private val filtersShown: Boolean get() = filtersRow?.visibility == View.VISIBLE
@@ -621,16 +701,19 @@ class RecipesScreen(
         }
         override fun usable(i: Int): Boolean = when {
             i < 0 -> false
-            i == sourceSlot || i == newSlot -> true
+            i == microphoneSlot || i == sourceSlot || i == newSlot -> true
             i == sortSlot -> sortButton.isEnabled
+            i == generateSlot -> generateBtn.visibility == View.VISIBLE && empty.visibility == View.VISIBLE
             i < cardsStart -> filtersShown
             else -> (i - cardsStart) in entryCard until results.size
         }
         override fun mark(i: Int, on: Boolean) {
             when {
+                i == microphoneSlot -> KnobFocus.frame(microphoneBtn, on, 32f)
                 i == sourceSlot -> KnobFocus.frame(sourceBtn, on, 32f)
                 i == sortSlot -> KnobFocus.frame(sortButton, on, 32f)
                 i == newSlot -> KnobFocus.frame(newRecipeBtn, on, 32f)
+                i == generateSlot -> KnobFocus.frame(generateBtn, on, 30f)
                 i < cardsStart -> {
                     val chip = chipViews[i - chipsStart]
                     KnobFocus.frame(chip, on, 40f, chipLit(i - chipsStart))
@@ -646,9 +729,11 @@ class RecipesScreen(
         }
         override fun activate(i: Int) {
             when {
+                i == microphoneSlot -> openVoiceSearch()
                 i == sourceSlot -> openSource(byKnob = true)
                 i == sortSlot -> openSort(byKnob = true)
                 i == newSlot -> openNewRecipe()
+                i == generateSlot -> generate()
                 i < cardsStart -> visibleChipList.getOrNull(i - chipsStart)?.let { tapChip(it) }
                 else -> open(i - cardsStart)
             }
@@ -700,7 +785,7 @@ class RecipesScreen(
     private fun open(pos: Int) {
         val hit = results.getOrNull(pos) ?: return
         val r = a.app.recipes.get(hit.entry.id)
-        if (r != null) a.push(RecipeScreen(a, r))
+        if (r != null) a.push(RecipeScreen(a, r, requestedServings = voiceSpec?.servings ?: 0))
     }
 
     /** « Aujourd'hui », « Hier », « Il y a 3 jours », puis la date. */
@@ -726,6 +811,8 @@ class RecipesScreen(
     }
 
     private companion object {
+        const val GENERATE_SLOT = 4
+        const val CHIPS_START = 5
         /** Un seul fil de recherche partagé par tous les écrans Recettes. */
         val searchExec = Executors.newSingleThreadExecutor()
         private var kept: Kept? = null

@@ -56,7 +56,7 @@ import app.toque.update.Updater
  */
 class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Screen(a) {
     /** Les familles de réglages, dans l'ordre du menu : le quotidien d'abord, le technique ensuite, le soutien en dernier. */
-    enum class Family { SCREEN, KNOB_SOUNDS, RECIPES, COOKING, SAFETY, PHONE, LANGUAGE_TIME, UPDATES, ADVANCED, SUPPORT }
+    enum class Family { SCREEN, KNOB_SOUNDS, RECIPES, AI, COOKING, SAFETY, PHONE, LANGUAGE_TIME, UPDATES, ADVANCED, SUPPORT }
 
     /** D'où viennent les recettes : une pastille chacune, en haut de la famille « Recettes ». Mealie est dans « Autres ». */
     private enum class Source { LIDL, SITE, MEALIE, TANDOOR, MINE, STOCK }
@@ -124,6 +124,11 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private lateinit var tandoorButtons: LinearLayout
     /** Code QR de la page « Soutien » : calculé à la première ouverture de la famille seulement. */
     private lateinit var supportQr: QrView
+    private lateinit var aiKeys: LinearLayout
+    private lateinit var aiModels: LinearLayout
+    private lateinit var aiCosts: TextView
+    private lateinit var aiImageCosts: TextView
+    private lateinit var aiDiets: TextView
 
     override fun build(): View {
         val root = Ui.horizontal(c, Gravity.TOP)
@@ -150,6 +155,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
                 Family.SCREEN -> screenPage(page)
                 Family.KNOB_SOUNDS -> knobAndSoundsPage(page)
                 Family.RECIPES -> recipesPage(page)
+                Family.AI -> aiPage(page)
                 Family.COOKING -> cookingPage(page)
                 Family.SAFETY -> safetyPage(page)
                 Family.PHONE -> phonePage(page)
@@ -177,6 +183,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         Family.SCREEN -> tr("Écran")
         Family.KNOB_SOUNDS -> tr("Molette et sons")
         Family.RECIPES -> tr("Recettes")
+        Family.AI -> tr("Assistant IA")
         Family.COOKING -> tr("Cuisson et balance")
         Family.SAFETY -> tr("Sécurité")
         Family.PHONE -> tr("Téléphone")
@@ -190,6 +197,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         Family.SCREEN -> Icon.Kind.SCREEN
         Family.KNOB_SOUNDS -> Icon.Kind.KNOB
         Family.RECIPES -> Icon.Kind.BOOK
+        Family.AI -> Icon.Kind.MIC
         Family.COOKING -> Icon.Kind.POT
         Family.SAFETY -> Icon.Kind.WARNING
         Family.PHONE -> Icon.Kind.PHONE
@@ -372,6 +380,105 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
             }
         }
         renderSources()
+    }
+
+    private fun aiPage(p: LinearLayout) {
+        val s = app.toque.ai.AiSettings(c)
+        group(p, tr("Assistant IA"))
+        p.addView(toggle(tr("Traitement cloud"), s.cloud) { s.cloud = it; refreshAi() })
+        p.addView(hint(tr("Les demandes et les enregistrements sont envoyés directement au fournisseur choisi (OpenAI ou Mistral) lorsque le cloud est activé. Des frais API peuvent s'appliquer.")), Ui.lp(b = 8))
+        // Les clés d'abord, bien visibles : sans clé, rien d'autre sur cette page ne sert.
+        group(p, tr("Clés API"))
+        aiKeys = Ui.vertical(c)
+        p.addView(aiKeys, Ui.lp(t = 4, b = 8))
+        group(p, tr("Modèles"))
+        aiModels = Ui.vertical(c)
+        p.addView(aiModels)
+        val langs = app.toque.ai.AiSettings.languages.map { code ->
+            code to if (code == "auto") tr("Automatique") else java.util.Locale(code).getDisplayLanguage(app.toque.core.i18n.I18n.locale)
+        }
+        p.addView(choice(tr("Langue"), dropdown(langs, s.language) { s.language = it }))
+        group(p, tr("Recherche vocale"))
+        p.addView(choice(tr("Sensibilité du microphone"), dropdown(listOf(4, 8, 16, 32).map { it.toString() to "×$it" },
+            s.sensitivity.toString()) { s.sensitivity = it.toInt() }))
+        p.addView(toggle(tr("Reconnaissance automatique"), s.automatic) { s.automatic = it })
+        p.addView(hint(tr("Après l'arrêt de l'enregistrement, envoyer automatiquement la prise si le cloud est actif.")), Ui.lp(b = 8))
+        p.addView(toggle(tr("Proposer des recettes IA"), s.offerRecipes) { s.offerRecipes = it })
+        p.addView(toggle(tr("Lire les étapes de cuisson"), s.speech) { s.speech = it })
+        p.addView(hint(tr("Lecture par une voix Android installée sur le robot, si disponible.")), Ui.lp(b = 8))
+        group(p, tr("Recettes IA"))
+        p.addView(link(tr("Régime et intolérances")) { a.push(AiDietScreen(a)) })
+        aiDiets = hint("")
+        p.addView(aiDiets, Ui.lp(b = 8))
+        p.addView(toggle(tr("Créer une image de la recette"), s.images) { s.images = it })
+        p.addView(hint(tr("À l'enregistrement d'une recette IA, son titre et ses ingrédients sont envoyés à %s pour créer une image du plat.", s.imageProvider.label)), Ui.lp(b = 8))
+        p.addView(choice(tr("Modèle d'image"), dropdown(s.imageProvider.image.map { it to it }, s.imageModel) { s.imageModel = it }))
+        p.addView(choice(tr("Qualité de l'image"), dropdown(listOf("low" to tr("Basse"), "medium" to tr("Moyenne"), "high" to tr("Haute")),
+            s.imageQuality) { s.imageQuality = it }))
+        group(p, tr("Coûts estimés"))
+        aiCosts = hint("")
+        p.addView(aiCosts, Ui.lp(b = 6))
+        aiImageCosts = hint("")
+        p.addView(aiImageCosts, Ui.lp(b = 12))
+        fillAiModels()
+        refreshAi()
+    }
+
+    /** Une ligne par fournisseur : son nom, l'état de sa clé, et un vrai bouton pour la saisir ou la changer. */
+    private fun fillAiKeys() {
+        val s = app.toque.ai.AiSettings(c)
+        aiKeys.removeAllViews()
+        for (pr in app.toque.core.ai.AiProviders.all) {
+            val has = s.hasKey(pr)
+            val row = Ui.horizontal(c)
+            row.addView(Ui.text(c, pr.label, 20f, Ui.TEXT, Ui.MEDIUM), Ui.lp(Ui.WRAP, Ui.WRAP, r = 14))
+            row.addView(Ui.chip(c, if (has) tr("Clé enregistrée") else tr("Pas de clé"), if (has) Icon.Kind.CHECK else Icon.Kind.WARNING,
+                color = if (has) Ui.OK else Ui.WARN))
+            row.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
+            row.addView(Ui.button(c, if (has) tr("Modifier la clé") else tr("Saisir la clé API"),
+                if (has) Ui.Style.SECONDARY else Ui.Style.PRIMARY, height = 50, textSize = 17f) { a.push(AiKeyScreen(a, pr)) })
+            aiKeys.addView(row, Ui.lp(t = 8))
+        }
+    }
+
+    /** Fournisseur et modèle de chaque fonction ; la liste des modèles suit le fournisseur choisi. */
+    private fun fillAiModels() {
+        val s = app.toque.ai.AiSettings(c)
+        val providers = app.toque.core.ai.AiProviders
+        openList?.dismiss()
+        aiModels.removeAllViews()
+        aiModels.addView(choice(tr("Fournisseur pour la voix"), dropdown(providers.forSpeech.map { it.id to it.label }, s.speechProvider.id) {
+            s.speechProvider = providers.of(it); aiModels.post { fillAiModels(); refreshAi() }
+        }))
+        aiModels.addView(choice(tr("Modèle de transcription"), dropdown(s.speechProvider.transcription.map {
+            it to if (it == "whisper-1") "$it · " + tr("ancien modèle") else it
+        }, s.transcriptionModel) { s.transcriptionModel = it; refreshAi() }))
+        aiModels.addView(choice(tr("Fournisseur pour le texte"), dropdown(providers.forText.map { it.id to it.label }, s.textProvider.id) {
+            s.textProvider = providers.of(it); aiModels.post { fillAiModels(); refreshAi() }
+        }))
+        aiModels.addView(choice(tr("Modèle pour les recettes"), dropdown(s.textProvider.text.map { it to it }, s.textModel) {
+            s.textModel = it; refreshAi()
+        }))
+        aiModels.addView(hint(tr("La recherche utilise toujours le petit modèle du fournisseur (%s).", s.searchModel)), Ui.lp(b = 8))
+    }
+
+    private fun refreshAi() {
+        if (!::aiCosts.isInitialized) return
+        val s = app.toque.ai.AiSettings(c)
+        val models = app.toque.core.ai.AiModels
+        fillAiKeys()
+        val diets = app.toque.core.ai.AiDiets.of(s.diets)
+        aiDiets.text = if (diets.isEmpty()) tr("Aucune contrainte : les recettes IA ne suivent aucun régime particulier.")
+            else diets.joinToString(" · ") { it.label }
+        // Pas de prix par image dans la documentation de ces modèles : le tarif au jeton, et le coût réel de la dernière.
+        val last = s.lastImageCost
+        aiImageCosts.text = tr("Image : %.2f USD par million de jetons d'image ; le coût d'une image dépend de la qualité choisie.",
+            models.IMAGE_OUTPUT) + (if (last > 0) "\n" + tr("Dernière image créée : %.4f USD", last) else "")
+        // Un modèle sans tarif dans la documentation n'a pas d'estimation : rien n'est inventé.
+        fun usd(v: Double?) = if (v == null) tr("tarif non documenté") else String.format(app.toque.core.i18n.I18n.locale, "%.4f USD", v)
+        aiCosts.text = tr("Une minute de voix (%s) : %s\nUne recherche (%s) : %s\nUne recette (%s) : %s\nTarifs indicatifs des 21 et 22/12/2026.",
+            s.transcriptionModel, usd(models.audioCost(s.transcriptionModel, 60.0)),
+            s.searchModel, usd(models.searchCost(s.searchModel)), s.textModel, usd(models.recipeCost(s.textModel)))
     }
 
     /** Les pastilles des sources de recettes, et la page de celle qui est choisie. */
@@ -1431,6 +1538,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private var unsubTandoor: (() -> Unit)? = null
 
     override fun onShow() {
+        refreshAi()
         mode = a.prefs.mode
         renderModes()
         renderMode()
@@ -1549,8 +1657,9 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
          * tiennent dans la hauteur de l'écran du robot (600 − 68 de barre du haut − 16 de marge = 516 ;
          * 10 × 48 + 9 × 4 = 516).
          */
-        private const val ENTRY = 48
-        private const val ENTRY_GAP = 4
+        // Onze familles (avec « Assistant IA ») dans les 516 px sous la barre de titre : 11 × 44 + 10 × 3 = 514.
+        private const val ENTRY = 44
+        private const val ENTRY_GAP = 3
         /** Page « Soutien » : la page Buy Me a Coffee du projet et le côté de son code QR. */
         private const val DONATE_URL = "https://buymeacoffee.com/toqueapp"
         private const val SUPPORT_QR = 220

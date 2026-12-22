@@ -603,6 +603,9 @@ object RecipeEdits {
             val why = StepSettings.refusal(steps[i].machine!!, robot) ?: continue
             return limit(RecipeRules.STEP_MACHINE, "steps", tr("Étape %d : %s", i + 1, why), i)
         }
+        if (r.aiAssisted) app.toque.core.ai.AiRecipes.problem(r)?.let {
+            return limit(RecipeRules.STEP_MACHINE, "steps", it)
+        }
         return RecipeWrite(saved = r, typed = typed, moved = moved)
     }
 
