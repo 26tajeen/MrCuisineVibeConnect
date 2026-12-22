@@ -16,6 +16,7 @@ import app.toque.core.machine.RootShell
 import app.toque.core.ring.Rgb
 import app.toque.core.robot.RobotProfiles
 import app.toque.core.machine.Snapshot
+import app.toque.core.time.KitchenTimerList
 import kotlin.random.Random
 
 /**
@@ -23,6 +24,9 @@ import kotlin.random.Random
  * en cours, l'écran passe au noir avec l'heure, rétroéclairage au minimum. Le premier geste
  * (écran ou bouton rotatif) réveille sans rien déclencher ; le couvercle, la balance et les
  * évènements de la base réveillent aussi.
+ *
+ * Les minuteurs de cuisine restent sous l'heure, une ligne chacun (ils sont trois au plus) : le nom et ce qui
+ * reste, celui qui finit le premier en haut. La fin d'un minuteur rallume, comme avant.
  *
  * Pendant qu'un programme tourne (un yaourt dure 8 h), l'écran n'a pas à rester allumé en plein. Au choix
  * (Réglages › Écran › Veille de l'écran), sans geste :
@@ -43,6 +47,10 @@ class Standby(private val a: MainActivity, private val root: FrameLayout) {
     private var step: TextView? = null
     private var clock: TextView? = null
     private var hot: TextView? = null
+    /** Les minuteurs de cuisine sous l'heure : leurs lignes, et de quoi ne plus les suivre au réveil. */
+    private var timerList: LinearLayout? = null
+    private var timerRows: List<TimerRow> = emptyList()
+    private var unsubscribeTimers: (() -> Unit)? = null
     private var running = false
     private var wokeMs = 0L
     /** Cette veille est une extinction totale (base en veille, rétroéclairage à 0). */
@@ -189,8 +197,9 @@ class Standby(private val a: MainActivity, private val root: FrameLayout) {
         root.addView(v, Ui.flp())
         view = v
         dimmed = false
-        // Extinction totale (#74) : seulement au repos, sur un Connect relié à sa vraie base.
-        wasDeepSleep = deepSleepAllowed() && !a.snapshot.busy
+        // Extinction totale (#74) : seulement au repos, sur un Connect relié à sa vraie base. Un minuteur de
+        // cuisine qui court la retient : écran éteint, on ne le verrait plus ; il reste donc sur l'écran noir.
+        wasDeepSleep = deepSleepAllowed() && !a.snapshot.busy && Timers.of(a).running.isEmpty()
         if (wasDeepSleep) {
             a.machine.setStandby(true)
             backlightOff()
@@ -207,6 +216,10 @@ class Standby(private val a: MainActivity, private val root: FrameLayout) {
         // La veille est noire dans les deux thèmes : l'avertissement garde sa teinte claire.
         val h = Ui.text(a, "", 22f, Ui.WARN_ON_DARK, Ui.MEDIUM)
         b.addView(h, Ui.lp(Ui.WRAP, Ui.WRAP, t = 6))
+        // Les minuteurs de cuisine : toutes les lignes à la largeur de la plus longue, les temps l'un sous l'autre.
+        val list = Ui.vertical(a)
+        val rows = List(KitchenTimerList.MAX) { i -> timerRow().also { list.addView(it.view, Ui.lp(t = if (i > 0) 6 else 0)) } }
+        b.addView(list, Ui.lp(Ui.WRAP, Ui.WRAP, t = 14))
         b.addView(Ui.text(a, tr("Touchez l'écran pour reprendre"), 17f, 0xFF3E434A.toInt()), Ui.lp(Ui.WRAP, Ui.WRAP, t = 18))
         v.addView(b, FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.CENTER).apply {
             leftMargin = Ui.u(60)
@@ -216,6 +229,10 @@ class Standby(private val a: MainActivity, private val root: FrameLayout) {
         step = st
         clock = t
         hot = h
+        timerList = list
+        timerRows = rows
+        // Un minuteur avance à la seconde ; l'heure, elle, n'est relue qu'à la minute.
+        unsubscribeTimers = Timers.of(a).listen { refresh() }
         refresh()
         v.alpha = 0f
         v.animate().alpha(1f).setDuration(800).start()
@@ -237,6 +254,10 @@ class Standby(private val a: MainActivity, private val root: FrameLayout) {
         step = null
         clock = null
         hot = null
+        timerList = null
+        timerRows = emptyList()
+        unsubscribeTimers?.invoke()
+        unsubscribeTimers = null
         if (wasDeepSleep) {
             wasDeepSleep = false
             a.machine.setStandby(false)
@@ -287,6 +308,42 @@ class Standby(private val a: MainActivity, private val root: FrameLayout) {
             set(it, if (temp >= 50) tr("Bol chaud : %d °C", temp) else "")
             it.visibility = if (temp >= 50) View.VISIBLE else View.GONE
         }
+        refreshTimers()
+    }
+
+    /** Une ligne par minuteur de cuisine : d'abord ceux qui ont fini sans « OK », puis ceux qui courent. */
+    private fun refreshTimers() {
+        val list = timerList ?: return
+        val timers = Timers.of(a)
+        val now = timers.now()
+        val shown = (timers.ringing + timers.running).take(timerRows.size)
+        list.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
+        for ((i, row) in timerRows.withIndex()) {
+            val t = shown.getOrNull(i)
+            row.view.visibility = if (t == null) View.GONE else View.VISIBLE
+            if (t == null) continue
+            set(row.name, t.label)
+            set(row.time, Ui.clock(t.remaining(now)))
+            // Fini et pas encore acquitté : 00:00, dans la teinte de l'avertissement.
+            val color = if (t.ended(now)) Ui.WARN_ON_DARK else TIMER_TEXT
+            if (row.time.currentTextColor != color) row.time.setTextColor(color)
+        }
+    }
+
+    /** Une ligne de minuteur de l'écran de veille : son nom, coupé s'il est long, et ce qui lui reste à droite. */
+    private class TimerRow(val view: LinearLayout, val name: TextView, val time: TextView)
+
+    private fun timerRow(): TimerRow {
+        val row = Ui.horizontal(a)
+        row.addView(Icon(a, Icon.Kind.TIMER, TIMER_TEXT), LinearLayout.LayoutParams(Ui.u(26), Ui.u(26)))
+        val name = Ui.ellipsize(Ui.text(a, "", 26f, TIMER_TEXT)).apply { maxWidth = Ui.u(460) }
+        row.addView(name, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply {
+            leftMargin = Ui.u(10)
+            rightMargin = Ui.u(24)
+        })
+        val time = Ui.text(a, "", 26f, TIMER_TEXT, Ui.MEDIUM)
+        row.addView(time)
+        return TimerRow(row, name, time)
     }
 
     private fun set(t: TextView, text: String) {
@@ -314,6 +371,8 @@ class Standby(private val a: MainActivity, private val root: FrameLayout) {
         private const val BACKLIGHT = "/sys/class/leds/lcd-backlight/brightness"
         /** Luminosité remise quand celle d'avant n'a pas pu être lue. */
         private const val DEFAULT_BACKLIGHT = 200
+        /** Le gris des minuteurs de cuisine sur l'écran de veille, celui de l'étape au-dessus du décompte. */
+        private const val TIMER_TEXT = 0xFF8A9099.toInt()
 
         /** Au repos, minutes sans geste avant l'écran noir avec l'heure ; 0 : jamais. */
         val REST_AFTER = listOf(0, 2, 5, 10, 15, 30)
