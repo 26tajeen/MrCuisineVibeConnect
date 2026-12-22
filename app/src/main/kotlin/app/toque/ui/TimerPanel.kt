@@ -1,17 +1,24 @@
 package app.toque.ui
 
+import android.text.InputFilter
+import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.toque.core.i18n.tr
 import app.toque.core.recipes.StepDurations
+import app.toque.core.time.KitchenTimer
 import app.toque.core.time.KitchenTimerList
 
 /**
- * Fenêtre des minuteurs, ouverte depuis la barre du haut : la liste de ceux qui tournent (+1 min,
- * annuler), ou le choix d'une durée pour un nouveau (grands boutons, préréglages, molette).
+ * Fenêtre des minuteurs, ouverte depuis la barre du haut : la liste de ceux qui tournent (le temps restant
+ * et la durée demandée, +1 min, renommer, annuler), ou le choix d'une durée pour un nouveau (grands boutons,
+ * préréglages, molette) et, si l'on veut, de son nom (saisi au clavier).
  */
 class TimerPanel private constructor(private val a: MainActivity) {
     private val timers = Timers.of(a)
@@ -39,7 +46,8 @@ class TimerPanel private constructor(private val a: MainActivity) {
     private fun chooser() {
         val card = Ui.card(a, 28f, Ui.SURFACE2)
         card.setPadding(Ui.u(32), Ui.u(26), Ui.u(32), Ui.u(24))
-        card.addView(head(tr("Nouveau minuteur"), if (label.isNotBlank() && label != tr("Minuteur")) label else ""))
+        card.addView(head(tr("Nouveau minuteur")))
+        card.addView(nameField(), Ui.lp(t = 14))
 
         val row = Ui.horizontal(a)
         row.addView(Ui.button(a, "", Ui.Style.SECONDARY, Icon.Kind.MINUS, height = 76, textSize = 26f) { bump(-1) }, Ui.lp(Ui.u(110), Ui.WRAP))
@@ -76,6 +84,25 @@ class TimerPanel private constructor(private val a: MainActivity) {
         a.overlayKnob = MainActivity.OverlayKnob({ d -> bump(d) }, { start() })
     }
 
+    /**
+     * Le nom du nouveau minuteur (facultatif), présenté comme un champ. Un appui ouvre la carte de saisie :
+     * elle se place au-dessus du clavier, sous lequel cette fenêtre ne tiendrait pas.
+     */
+    private fun nameField(): View {
+        val named = label.isNotBlank() && label != tr("Minuteur")
+        val box = Ui.horizontal(a)
+        box.background = Ui.pressable(Ui.round(Ui.SURFACE, 16f, Ui.STROKE, 1f), 16f)
+        box.setPadding(Ui.u(16), 0, Ui.u(14), 0)
+        box.minimumHeight = Ui.u(52)
+        box.isClickable = true
+        box.contentDescription = tr("Nom du minuteur")
+        box.addView(Ui.ellipsize(Ui.text(a, if (named) label else tr("Nom (facultatif)"), 19f, if (named) Ui.TEXT else Ui.TEXT3)),
+            LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { rightMargin = Ui.u(12) })
+        box.addView(Icon(a, Icon.Kind.EDIT, Ui.TEXT2), LinearLayout.LayoutParams(Ui.u(20), Ui.u(20)))
+        box.setOnClickListener { editName(if (named) label else "", { chooser() }) { label = it; chooser() } }
+        return box
+    }
+
     private fun refresh() {
         value.text = Ui.clock(seconds * 1000L)
         for ((s, t) in presets) {
@@ -109,14 +136,63 @@ class TimerPanel private constructor(private val a: MainActivity) {
         a.closeOverlay()
     }
 
+    // ------------------------------------------------------------------ nom d'un minuteur
+
+    /**
+     * Carte de saisie d'un nom, au clavier. « OK » (ou la touche du clavier) donne à [done] le nom nettoyé,
+     * vide pour « sans nom » ; « Annuler » rend la fenêtre d'avant ([back]) sans rien changer.
+     */
+    private fun editName(value: String, back: () -> Unit, done: (String) -> Unit) {
+        val input = EditText(a).apply {
+            setText(value)
+            setSelection(text.length)
+            hint = tr("Minuteur")
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(21f))
+            setTextColor(Ui.TEXT)
+            setHintTextColor(Ui.TEXT3)
+            background = Ui.round(Ui.SURFACE, 16f, Ui.STROKE, 1f)
+            setPadding(Ui.u(16), Ui.u(12), Ui.u(16), Ui.u(12))
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE
+            filters = arrayOf(InputFilter.LengthFilter(KitchenTimerList.MAX_LABEL))
+            contentDescription = tr("Nom du minuteur")
+        }
+        fun commit() = done(KitchenTimerList.cleanLabel(input.text.toString()))
+        input.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_DONE) { commit(); true } else false
+        }
+        val row = Ui.horizontal(a, Gravity.END or Gravity.CENTER_VERTICAL)
+        row.addView(Ui.button(a, tr("Annuler"), Ui.Style.GHOST, height = 50, textSize = 17f) { back() })
+        row.addView(Ui.spacer(a, w = 12))
+        row.addView(Ui.button(a, tr("OK"), Ui.Style.PRIMARY, Icon.Kind.CHECK, height = 50, textSize = 17f) { commit() })
+        Ui.showInputOverlay(a, tr("Nom du minuteur"), input) {
+            addView(input, Ui.lp(t = 8, b = 10))
+            addView(row)
+        }
+    }
+
+    /** Autre nom pour un minuteur en cours ; un nom vidé rend « Minuteur ». Puis retour à la liste. */
+    private fun rename(t: KitchenTimer) {
+        // Le minuteur a pu finir pendant la saisie : sans minuteur en cours, pas de liste vide.
+        val back = { if (timers.running.isEmpty()) a.closeOverlay() else list() }
+        editName(if (t.label == tr("Minuteur")) "" else t.label, back) { name ->
+            timers.rename(t.id, name.ifEmpty { tr("Minuteur") })
+            back()
+        }
+    }
+
     // ------------------------------------------------------------------ minuteurs en cours
 
-    private class Row(val id: Long, val remaining: TextView)
+    private class Row(val id: Long, val remaining: TextView, val total: TextView)
+
+    /** « sur 10 min » : la durée demandée au minuteur, « +1 min » compris. */
+    private fun totalLabel(t: KitchenTimer): String = tr("sur %s", StepDurations.label(((t.durationMs + 500) / 1000).toInt()))
 
     private fun list() {
         val card = Ui.card(a, 28f, Ui.SURFACE2)
         card.setPadding(Ui.u(32), Ui.u(26), Ui.u(32), Ui.u(24))
-        card.addView(head(tr("Minuteurs"), ""))
+        card.addView(head(tr("Minuteurs")))
         val rowsBox = Ui.vertical(a)
         card.addView(rowsBox, Ui.lp(t = 8))
         val rows = ArrayList<Row>()
@@ -127,13 +203,27 @@ class TimerPanel private constructor(private val a: MainActivity) {
                 val r = Ui.horizontal(a)
                 r.background = Ui.round(Ui.SURFACE, 22f)
                 r.setPadding(Ui.u(20), Ui.u(8), Ui.u(8), Ui.u(8))
-                r.addView(Ui.ellipsize(Ui.text(a, t.label, 19f, Ui.TEXT, Ui.MEDIUM), 2), LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { rightMargin = Ui.u(12) })
+                // Le nom se touche pour en changer (petit crayon).
+                val name = Ui.horizontal(a)
+                name.minimumHeight = Ui.u(56)
+                name.background = Ui.pressable(Ui.round(0, 14f), 14f)
+                name.isClickable = true
+                name.contentDescription = tr("Renommer %s", t.label)
+                name.addView(Ui.ellipsize(Ui.text(a, t.label, 19f, Ui.TEXT, Ui.MEDIUM), 2), LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { rightMargin = Ui.u(8) })
+                name.addView(Icon(a, Icon.Kind.EDIT, Ui.TEXT3), LinearLayout.LayoutParams(Ui.u(18), Ui.u(18)))
+                name.setOnClickListener { rename(t) }
+                r.addView(name, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { rightMargin = Ui.u(16) })
+                // Le temps restant et, dessous, la durée demandée : on voit d'où le minuteur est parti.
+                val time = Ui.vertical(a, Gravity.END)
                 val rem = Ui.text(a, Ui.clock(t.remaining(timers.now())), 34f, Ui.ACCENT, Ui.LIGHT)
-                r.addView(rem, Ui.lp(Ui.WRAP, Ui.WRAP, r = 14))
+                time.addView(rem, Ui.lp(Ui.WRAP, Ui.WRAP))
+                val total = Ui.text(a, totalLabel(t), 15f, Ui.TEXT2)
+                time.addView(total, Ui.lp(Ui.WRAP, Ui.WRAP))
+                r.addView(time, Ui.lp(Ui.WRAP, Ui.WRAP, r = 14))
                 r.addView(Ui.button(a, tr("+1 min"), Ui.Style.SECONDARY, height = 56, textSize = 18f) { timers.extend(t.id, 60_000L) })
                 r.addView(Ui.button(a, "", Ui.Style.GHOST, Icon.Kind.CLOSE, height = 56, textSize = 20f) { timers.cancel(t.id) }, Ui.lp(Ui.WRAP, Ui.WRAP, l = 8))
                 rowsBox.addView(r, Ui.lp(t = 10))
-                rows += Row(t.id, rem)
+                rows += Row(t.id, rem, total)
             }
         }
         build()
@@ -153,21 +243,22 @@ class TimerPanel private constructor(private val a: MainActivity) {
                 return@listen
             }
             if (now.map { it.id } != rows.map { it.id }) build()
-            else for ((i, t) in now.withIndex()) rows[i].remaining.text = Ui.clock(t.remaining(timers.now()))
+            else for ((i, t) in now.withIndex()) {
+                rows[i].remaining.text = Ui.clock(t.remaining(timers.now()))
+                // « +1 min » allonge aussi la durée demandée.
+                totalLabel(t).let { if (rows[i].total.text.toString() != it) rows[i].total.text = it }
+            }
             Ui.setButtonEnabled(add, timers.canAdd())
         }
     }
 
-    private fun head(title: String, sub: String): View {
+    private fun head(title: String): View {
         val box = Ui.horizontal(a)
         val badge = FrameLayout(a)
         badge.background = Ui.round(Ui.ACCENT_DIM, 26f)
         badge.addView(Icon(a, Icon.Kind.TIMER, Ui.ACCENT), Ui.flp(Ui.u(30), Ui.u(30), Gravity.CENTER))
         box.addView(badge, LinearLayout.LayoutParams(Ui.u(52), Ui.u(52)).apply { rightMargin = Ui.u(16) })
-        val col = Ui.vertical(a)
-        col.addView(Ui.text(a, title, 26f, Ui.TEXT, Ui.MEDIUM))
-        if (sub.isNotBlank()) col.addView(Ui.ellipsize(Ui.text(a, sub, 17f, Ui.TEXT2)), Ui.lp(t = 4))
-        box.addView(col, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        box.addView(Ui.text(a, title, 26f, Ui.TEXT, Ui.MEDIUM), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
         return box
     }
 
@@ -186,7 +277,7 @@ class TimerPanel private constructor(private val a: MainActivity) {
             if (Timers.of(a).running.isNotEmpty()) p.list() else p.chooser()
         }
 
-        /** Nouveau minuteur prêt à lancer, avec sa durée et son libellé (une étape de recette). */
+        /** Nouveau minuteur prêt à lancer, avec sa durée et son nom (que l'on peut encore changer). */
         fun choose(a: MainActivity, seconds: Int, label: String) {
             val p = TimerPanel(a)
             p.seconds = seconds

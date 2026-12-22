@@ -60,4 +60,47 @@ class KitchenTimersTest {
         assertTrue(KitchenTimerList.restore("{pas du json", "boot-1", 0).list.all.isEmpty())
         assertTrue(KitchenTimerList.restore("", "boot-1", 0).list.all.isEmpty())
     }
+
+    @Test fun aTimerIsRenamedAndStaysTheOneOfItsStep() {
+        val l = KitchenTimerList()
+        val step = l.add("Étape 2 · Lasagnes", 60_000L, 0, key = "Étape 2 · Lasagnes")!!
+        val free = l.add("Minuteur", 120_000L, 0)!!
+        assertEquals("", free.key)
+        // Le nom saisi est nettoyé ; ni la fin, ni la durée, ni ce qui a lancé le minuteur ne changent.
+        assertTrue(l.rename(step.id, "  Four \n 180 °C "))
+        assertEquals(step.copy(label = "Four 180 °C"), l.all[0])
+        assertEquals("Étape 2 · Lasagnes", l.all[0].key)
+        // Un nom vide ne remplace rien, un minuteur inconnu non plus.
+        assertFalse(l.rename(free.id, "  "))
+        assertEquals("Minuteur", l.all[1].label)
+        assertFalse(l.rename(99, "Riz"))
+        // Terminé et pas encore acquitté, il se renomme aussi : son nom est dans le message de fin.
+        assertTrue(l.rename(step.id, "Gratin"))
+        assertEquals(listOf("Gratin"), l.ringing(60_000).map { it.label })
+        // Le nom et la clé reviennent après une relance de l'interface.
+        val back = KitchenTimerList.restore(l.encode("boot-1", 10_000), "boot-1", 20_000).list.all
+        assertEquals(listOf("Gratin", "Minuteur"), back.map { it.label })
+        assertEquals(listOf("Étape 2 · Lasagnes", ""), back.map { it.key })
+    }
+
+    @Test fun aTypedNameIsCleaned() {
+        assertEquals("Pâtes", KitchenTimerList.cleanLabel("  Pâtes  "))
+        assertEquals("Œufs durs", KitchenTimerList.cleanLabel("Œufs \n\t durs"))
+        assertEquals("", KitchenTimerList.cleanLabel(" \n "))
+        val max = KitchenTimerList.MAX_LABEL
+        assertEquals("x".repeat(max), KitchenTimerList.cleanLabel("x".repeat(max + 10)))
+        // Coupé sur une espace : elle ne reste pas en fin de nom.
+        assertEquals("x".repeat(max - 1), KitchenTimerList.cleanLabel("x".repeat(max - 1) + "  yz"))
+        // Un caractère codé sur deux unités (émoji) n'est pas coupé en deux.
+        assertEquals("x".repeat(max - 1), KitchenTimerList.cleanLabel("x".repeat(max - 1) + "\uD83C\uDF5D"))
+        assertEquals("x".repeat(max - 2) + "\uD83C\uDF5D", KitchenTimerList.cleanLabel("x".repeat(max - 2) + "\uD83C\uDF5D" + "y"))
+    }
+
+    @Test fun aTimerSavedBeforeNamesKeepsItsStep() {
+        // Enregistrement d'avant, sans « key » : le minuteur d'une étape se reconnaissait à son libellé.
+        val saved = """{"boot":"boot-1","savedAt":1000,"next":2,"timers":[{"id":1,"label":"Étape 1 · Riz","duration":60000,"endsAt":61000}]}"""
+        val t = KitchenTimerList.restore(saved, "boot-1", 2_000).list.all.single()
+        assertEquals("Étape 1 · Riz", t.label)
+        assertEquals("Étape 1 · Riz", t.key)
+    }
 }
