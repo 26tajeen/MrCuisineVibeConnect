@@ -10,7 +10,10 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import app.toque.ai.AiImages
+import app.toque.ai.AiSettings
 import app.toque.companion.RobotCompanion
+import app.toque.core.ai.AiRecipes
 import app.toque.core.companion.WaitingEnd
 import app.toque.core.i18n.I18n
 import app.toque.core.i18n.tr
@@ -42,7 +45,7 @@ import app.toque.ui.Ui
  * Une quantité se corrige en la touchant dans la liste d'ingrédients et les étapes qui
  * l'utilisent suivent ; la note et les corrections sont à l'utilisateur et restent en place quand le catalogue est synchronisé.
  */
-class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
+class RecipeScreen(a: MainActivity, val recipe: Recipe, private var requestedServings: Int = 0) : Screen(a) {
     override val title = recipe.title
     private lateinit var favIcon: Icon
     private lateinit var favLabel: TextView
@@ -76,6 +79,13 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         // Toucher la photo l'affiche en grand ; toucher n'importe où la referme.
         val photoFile = a.app.recipes.imageFile(recipe.image)
         if (photoFile != null && photoFile.exists()) header.setOnClickListener { showPhoto(photoFile) }
+        // Recette IA : toucher la case sans photo en demande une ; un appui long sur la photo en demande une autre.
+        if (recipe.aiAssisted && UserRecipes.isUser(recipe.id)) {
+            if (photoFile == null) header.setOnClickListener { askImage(replace = false) }
+            else header.setOnLongClickListener { askImage(replace = true); true }
+            header.addView(imageBadge, Ui.flp(Ui.WRAP, Ui.WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Ui.u(10) })
+            refreshImageBadge()
+        }
         header.addView(receivedBadge, Ui.flp(Ui.WRAP, Ui.WRAP, Gravity.TOP or Gravity.START).apply {
             leftMargin = Ui.u(10); topMargin = Ui.u(10)
         })
@@ -97,6 +107,7 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         else if (recipe.source == RecipeSource.TANDOOR) byline += tr("Depuis Tandoor")
         else if (community) byline += if (recipe.author.isNotBlank()) tr("Communauté toqueapp.org · par %s", recipe.author) else tr("Communauté toqueapp.org")
         else if (recipe.author.isNotBlank()) byline += tr("Par %s", authorName(recipe.author))
+        if (recipe.aiAssisted) byline += tr("Générée par IA")
         // Recette de la communauté : sa langue seulement si ce n'est pas celle de l'interface.
         if (recipe.language.isNotBlank() && !(community && recipe.language.substringBefore('-') == I18n.code.substringBefore('-')))
             byline += tr("Recette en %s", java.util.Locale.forLanguageTag(recipe.language).getDisplayLanguage(I18n.locale))
@@ -106,7 +117,7 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
             left.addView(Ui.ellipsize(Ui.text(c, line, 16f, Ui.TEXT2)), Ui.lp(t = if (i == 0) 10 else 2))
         }
         // Recette perso, compte toqueapp.org relié : où elle en est sur le site ; toucher pour choisir.
-        if (recipe.source == RecipeSource.USER) SitePublish.status(a, recipe)?.let { line ->
+        if (recipe.source == RecipeSource.USER && !recipe.aiAssisted) SitePublish.status(a, recipe)?.let { line ->
             val t = Ui.ellipsize(Ui.text(c, line, 16f, Ui.ACCENT_INK))
             t.setPadding(0, Ui.u(6), 0, Ui.u(6))
             t.isClickable = true
@@ -163,6 +174,20 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         }
         card.addView(tabsRow)
         card.addView(paneBox, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
+        // Assistant IA prêt (cloud activé, clé enregistrée) seulement : sinon la fiche reste celle d'avant.
+        // Changer la recette en le disant (si la voix est prête aussi) ou en l'écrivant.
+        val ai = AiSettings(c)
+        if (ai.textReady) {
+            val change = Ui.horizontal(c)
+            if (ai.speechReady) change.addView(Ui.button(c, tr("Modifier par la voix"), Ui.Style.GHOST, Icon.Kind.MIC, height = 52, textSize = 17f, padH = 12) {
+                val original = shown
+                a.push(VoiceSearchScreen(a, tr("Modifier par la voix"), tr("Dites ce qu'il faut changer dans la recette.")) { text -> a.replace(AiRequestScreen(a, text, original = original)) })
+            }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { rightMargin = Ui.u(8) })
+            change.addView(Ui.button(c, tr("Modifier par le texte"), Ui.Style.GHOST, Icon.Kind.EDIT, height = 52, textSize = 17f, padH = 12) {
+                a.push(AiRequestScreen(a, "", original = shown))
+            }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+            card.addView(change, Ui.lp(t = 8))
+        }
         root.addView(card, LinearLayout.LayoutParams(0, Ui.MATCH, 0.58f))
         // Sans liste d'ingrédients (ni pesée hors liste), la fiche s'ouvre sur les étapes.
         selectTab(if (recipe.ingredients.isEmpty() && recipe.unlistedWeighings().isEmpty()) Tab.STEPS else tab)
@@ -711,7 +736,50 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         return true
     }
 
+    /** Pastille au bas de la case photo d'une recette IA : création en cours, ou comment en demander une. */
+    private val imageBadge: LinearLayout by lazy {
+        Ui.horizontal(c, Gravity.CENTER_VERTICAL).apply {
+            setPadding(Ui.u(12), Ui.u(6), Ui.u(12), Ui.u(6))
+            background = Ui.round(0xCC000000.toInt(), 16f)
+            addView(imageBadgeText)
+        }
+    }
+    private val imageBadgeText: TextView by lazy { Ui.text(c, "", 14f, Ui.ON_PHOTO, Ui.MEDIUM) }
+    private var unsubImages: (() -> Unit)? = null
+
+    private fun refreshImageBadge() {
+        if (!recipe.aiAssisted || !UserRecipes.isUser(recipe.id)) return
+        val running = AiImages.running(recipe.id)
+        val missing = a.app.recipes.imageFile(recipe.image) == null
+        imageBadgeText.text = if (running) tr("Création de l'image…") else tr("Toucher pour créer une image")
+        imageBadge.visibility = if (running || (missing && AiSettings(c).imageReady)) View.VISIBLE else View.GONE
+    }
+
+    /** Une demande payante ne part qu'après confirmation : ce qui est envoyé, et à qui. */
+    private fun askImage(replace: Boolean) {
+        if (AiImages.running(recipe.id)) return
+        AiAccess.of(a, AiSettings(c).imageProvider)?.let {
+            a.toast(it.message, Ui.WARN)
+            return
+        }
+        a.confirm(if (replace) tr("Créer une nouvelle image ?") else tr("Créer une image de la recette ?"),
+            tr("Le titre et les ingrédients de la recette seront envoyés à %s. Des frais API s'appliquent.", AiSettings(c).imageProvider.label),
+            tr("Créer l'image"), icon = Icon.Kind.BOLT) {
+            a.app.recipes.get(recipe.id)?.let { AiImages.generate(a, it) }
+        }
+    }
+
     private fun cook() {
+        if (recipe.aiAssisted) {
+            val problem = AiRecipes.problem(shown)
+            if (problem != null) { a.toast(problem, Ui.WARN); return }
+            a.confirm(tr("Vérifier la recette IA"),
+                tr("Vérifiez les ingrédients, les quantités, le remplissage du bol et chaque réglage. Chaque étape machine demandera un départ manuel."),
+                tr("Cuisiner"), icon = Icon.Kind.CHECK) { openCook() }
+        } else openCook()
+    }
+
+    private fun openCook() {
         // La recette reçue du téléphone est lancée : elle quitte l'accueil.
         val hub = a.app.companion?.hub
         if (hub != null && isReceived()) hub.clearWaiting(WaitingEnd.LAUNCHED)
@@ -743,7 +811,17 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         unsubCompanion = a.app.companion?.onChange { ch -> if (ch == RobotCompanion.Change.WAITING) refreshReceived() }
         // Nombre de personnes (ou autre adaptation) changé ailleurs, depuis un téléphone : la page suit.
         unsubAdjusted = a.app.recipes.onAdjusted { id -> if (id == recipe.id) reloadAdjustments() }
+        unsubImages?.invoke()
+        unsubImages = AiImages.listen { refreshImageBadge() }
+        refreshImageBadge()
         reloadAdjustments()
+        val requested = requestedServings
+        requestedServings = 0
+        if (requested != 0 && requested != shown.servings) {
+            if (requested in Portions.range(recipe.servings)) {
+                view.post { if (a.current === this) changeServings(requested) }
+            } else a.toast(tr("Le nombre de personnes demandé dépasse les limites de cette recette."), Ui.WARN)
+        }
     }
 
     override fun onHide() {
@@ -751,6 +829,8 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         unsubCompanion = null
         unsubAdjusted?.invoke()
         unsubAdjusted = null
+        unsubImages?.invoke()
+        unsubImages = null
     }
 
     /** Reprend les adaptations enregistrées si elles ont changé hors de cette page. */

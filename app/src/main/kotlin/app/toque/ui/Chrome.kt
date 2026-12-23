@@ -33,6 +33,8 @@ abstract class Screen(val a: MainActivity) {
     protected abstract fun build(): View
     open fun onShow() {}
     open fun onHide() {}
+    /** L'activité perd le premier plan, même si elle reste visible (dialogue Android). */
+    open fun onAppPause() {}
     open fun onSnapshot(s: Snapshot) {}
     open fun onEvent(e: MachineEvent) {}
     /** Le clavier virtuel s'ouvre ou se referme. */

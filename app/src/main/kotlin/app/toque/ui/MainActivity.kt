@@ -515,6 +515,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         main.removeCallbacks(knobLongPressRunnable)
+        current?.onAppPause()
         super.onPause()
     }
 
@@ -949,6 +950,7 @@ class MainActivity : Activity() {
     }
 
     private var onStorage: ((Boolean) -> Unit)? = null
+    private var onMicrophone: ((Boolean) -> Unit)? = null
 
     /** Accès au dossier Download (import et export de recettes) ; Android le demande une fois. */
     fun withStorage(then: (Boolean) -> Unit) {
@@ -958,12 +960,31 @@ class MainActivity : Activity() {
         requestPermissions(perms, STORAGE_REQUEST)
     }
 
+    /** Le microphone est demandé seulement quand la personne veut enregistrer. */
+    fun withMicrophone(then: (Boolean) -> Unit) {
+        val perm = android.Manifest.permission.RECORD_AUDIO
+        if (checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED) { then(true); return }
+        onMicrophone = then
+        try {
+            requestPermissions(arrayOf(perm), MICROPHONE_REQUEST)
+        } catch (_: Exception) {
+            onMicrophone = null
+            then(false)
+        }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != STORAGE_REQUEST) return
         val ok = grantResults.isNotEmpty() && grantResults.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED }
-        onStorage?.invoke(ok)
-        onStorage = null
+        when (requestCode) {
+            STORAGE_REQUEST -> { onStorage?.invoke(ok); onStorage = null }
+            MICROPHONE_REQUEST -> {
+                val callback = onMicrophone
+                onMicrophone = null
+                callback?.invoke(ok)
+            }
+            else -> return
+        }
         immersive()
     }
 
@@ -1168,6 +1189,7 @@ class MainActivity : Activity() {
         /** L'écran de démarrage choisi (cuisson manuelle) a déjà été ouvert dans ce processus. */
         private var startScreenShown = false
         private const val STORAGE_REQUEST = 7
+        private const val MICROPHONE_REQUEST = 8
         /** L'appli Magisk sous son nom d'origine (son réglage « Masquer l'appli » lui en donne un autre). */
         const val MAGISK_PACKAGE = "com.topjohnwu.magisk"
         private const val PRESS = 2

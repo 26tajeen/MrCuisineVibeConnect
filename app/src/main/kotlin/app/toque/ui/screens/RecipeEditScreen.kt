@@ -1,6 +1,9 @@
 package app.toque.ui.screens
 
 import app.toque.core.robot.RobotProfiles
+import app.toque.ai.AiImages
+import app.toque.ai.AiSettings
+import app.toque.core.ai.AiRecipes
 import android.content.Context
 import android.text.Editable
 import android.text.InputType
@@ -187,6 +190,8 @@ class RecipeEditScreen(a: MainActivity, private val start: Recipe, private val i
         // ---- gauche : la recette et ses ingrédients
         val left = Ui.vertical(c)
         val form = Ui.vertical(c)
+        if (draft.aiAssisted) form.addView(Ui.text(c, tr("Générée par IA") + " · " + tr("Vérifiez la recette IA"),
+            18f, Ui.WARN, Ui.MEDIUM), Ui.lp(b = 8))
         form.addView(Edit.label(c, tr("Titre")))
         val titleInput = Edit.field(c, draft.title, tr("Ex. : Soupe de potiron"))
         Edit.onChange(titleInput) { t -> if (t != draft.title) { draft = draft.copy(title = t); dirty = true } }
@@ -507,8 +512,22 @@ class RecipeEditScreen(a: MainActivity, private val start: Recipe, private val i
     private fun save() {
         a.hideKeyboard()
         val r = draft.copy(title = draft.title.trim().replace(Regex("\\s+"), " "))
+        if (r.aiAssisted) {
+            AiRecipes.problem(r)?.let { a.toast(it, Ui.WARN); return }
+            a.confirm(tr("Vérifier la recette IA"),
+                tr("Vérifiez les ingrédients, les quantités, le remplissage du bol et chaque réglage. Chaque étape machine demandera un départ manuel."),
+                tr("Enregistrer"), icon = Icon.Kind.CHECK) { saveChecked(AiRecipes.reviewedDraft(r)) }
+            return
+        }
         // Les limites de l'éditeur (communes avec le téléphone) ; ce qui n'a pas changé n'est pas rejugé.
         RecipeRules.check(r, start)?.let { a.toast(it.message, Ui.WARN); return }
+        saveChecked(r)
+    }
+
+    private fun saveChecked(edited: Recipe) {
+        // Image IA arrivée pendant l'édition (la demande court en arrière-plan) : elle n'est pas perdue.
+        val storedImage = if (edited.aiAssisted && edited.image.isBlank()) a.app.recipes.get(edited.id)?.image.orEmpty() else ""
+        val r = if (storedImage.isNotBlank()) edited.copy(image = storedImage) else edited
         // Le nombre de personnes vient d'être choisi ici : la fiche s'ouvre à ce nombre.
         val adj = a.app.recipes.adjustmentsOf(r.id)
         if (adj.servings != 0) a.app.recipes.setAdjustments(r.id, adj.copy(servings = 0))
@@ -521,7 +540,9 @@ class RecipeEditScreen(a: MainActivity, private val start: Recipe, private val i
         val page = a.current as? RecipeScreen
         if (page != null && page.recipe.id == r.id) a.replace(RecipeScreen(a, saved)) else a.push(RecipeScreen(a, saved))
         // Compte toqueapp.org relié : mise à jour en ligne, ou proposer de la publier.
-        SitePublish.afterSave(a, saved)
+        if (!saved.aiAssisted) SitePublish.afterSave(a, saved)
+        // Nouvelle recette IA : son image, si le réglage le demande (titre et ingrédients envoyés au modèle d'image).
+        else if (isNew && saved.image.isBlank() && AiSettings(c).images) AiImages.generate(a, saved)
     }
 
     private fun delete() {
