@@ -389,7 +389,11 @@ class OnlineSync(
         try {
             val tmp = File(indexFile.path + ".part")
             tmp.writeText(Json.write(linkedMapOf("language" to language, "parser" to McOnline.PARSER, "recipes" to index)))
-            tmp.renameTo(indexFile)
+            // Remplacer d'un coup marche sur le robot ; sous Windows (essais), l'ancien fichier s'enlève d'abord.
+            if (!tmp.renameTo(indexFile)) {
+                indexFile.delete()
+                if (!tmp.renameTo(indexFile)) log.write("synchro", "index non enregistré")
+            }
         } catch (e: Exception) {
             log.write("synchro", "index non enregistré : $e")
         }

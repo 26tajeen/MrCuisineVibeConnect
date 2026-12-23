@@ -240,7 +240,7 @@ distributions not tested yet.
   shows the programs you choose, in your order (▲ ▼, *Settings › Cooking › Programs*). Manual
   cooking's time, temperature and speed can also be typed on a **keypad** (tap the value), brought
   within the screen's bounds. On the Connect, eight of the Smart's programs (blend, smoothie, eggs, sous vide,
-  slow cook, ferment, rice, kettle) can be added, 99 min at most: *Settings › Advanced › Emulate Smart
+  slow cook, ferment, rice, kettle) can be added, 99 min at most: *Settings › Cooking › Emulate Smart
   programs*, off by default.
 - **Kitchen timers**: up to three at once, each with an optional name, its time left and the time it was set to.
 - **AI assistant** (*Settings › AI assistant*, off by default): search by voice, and have a recipe created or

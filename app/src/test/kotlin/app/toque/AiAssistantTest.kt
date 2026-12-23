@@ -608,6 +608,10 @@ class AiAssistantTest {
             x.performClick()
         }
         waitFor("recette IA enregistrée") { app.recipes.get(draft.id) != null }
+        idle(3)
+        // L'image, payante, est proposée : acceptée ici.
+        shot("en-12b-offer-image")
+        click("Créer l'image")
         waitFor("demande d'image terminée") { imageEvents >= 2 && !AiImages.running(draft.id) }
         unsubscribe()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))

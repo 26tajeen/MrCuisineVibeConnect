@@ -792,6 +792,19 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         list.clipChildren = false
         p.addView(list, Ui.lp(l = -24, r = -24))
         renderPrograms(list, reset, null)
+
+        // Les programmes du Smart sur le Connect : ils s'ajoutent à la liste du dessus, qui se refait aussitôt.
+        emulateBox = Ui.vertical(c)
+        line(emulateBox)
+        emulateBox.addView(toggle(tr("Émulation des programmes du Smart"), a.prefs.emulateSmartPrograms) {
+            a.prefs.emulateSmartPrograms = it
+            val before = list.height
+            renderPrograms(list, reset, null)
+            // La liste grandit ou rapetisse au-dessus : l'interrupteur reste sous le doigt.
+            list.post { pane.scrollBy(0, list.height - before) }
+        }, Ui.lp(t = 8))
+        emulateBox.addView(hint(tr("Ajoute les programmes automatiques du Smart, adaptés aux paliers de température du Connect.")), Ui.lp(t = 4, b = 8))
+        p.addView(emulateBox, Ui.lp(t = 8))
     }
 
     /** Les lignes de la liste des programmes : ▲ ▼, le nom, l'interrupteur « affiché ». [moved] : la ligne à mettre en évidence. */
@@ -997,11 +1010,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         robotText = hint("")
         robot.addView(robotText, Ui.lp(t = 4))
         p.addView(setting(robot, Ui.button(c, tr("Changer de robot"), Ui.Style.SECONDARY, height = 52, textSize = 18f) { a.askRobot() }), Ui.lp(t = 10, b = 8))
-        emulateBox = Ui.vertical(c)
-        emulateBox.addView(toggle(tr("Émulation des programmes du Smart"), a.prefs.emulateSmartPrograms) { a.prefs.emulateSmartPrograms = it }, Ui.lp(t = 8))
-        emulateBox.addView(hint(tr("Ajoute les programmes automatiques du Smart, adaptés aux paliers de température du Connect.")),
-            Ui.lp(t = 4, b = 8))
-        p.addView(emulateBox)
         renderRobot()
         line(p)
 

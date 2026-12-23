@@ -254,7 +254,7 @@ distributions pas encore essayées.
   Le temps, la température et la vitesse de la cuisson manuelle se tapent aussi au **pavé numérique**
   (un appui sur la valeur), ramenés dans les bornes de l'écran. Sur le Connect, huit programmes du Smart (mixer,
   smoothie, œufs, sous-vide, mijoter, fermenter, riz, bouilloire) peuvent s'ajouter, 99 min au plus : *Réglages ›
-  Avancé › Émulation des programmes du Smart*, coupé par défaut.
+  Cuisson › Émulation des programmes du Smart*, coupé par défaut.
 - **Minuteurs de cuisine** : trois au plus en même temps, chacun avec un nom si on veut, le temps restant et la
   durée demandée.
 - **Assistant IA** (*Réglages › Assistant IA*, coupé par défaut) : chercher à la voix, et faire créer ou modifier
