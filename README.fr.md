@@ -250,11 +250,13 @@ distributions pas encore essayées.
   sur 01:00. Réglable à la main dans Réglages › Langue et heure. L'heure ne s'affiche qu'une fois juste.
 - **Mise en veille**, comme l'appli d'origine : après quelques minutes sans toucher l'écran ni le
   bouton rotatif (de 2 à 30 min, ou jamais, dans Réglages › Écran › Veille de l'écran), un écran noir
-  assombri affiche l'heure, et la température du bol quand il est chaud. Le geste qui réveille ne fait
+  assombri affiche l'heure, la température du bol quand il est chaud, et les minuteurs de cuisine en cours
+  (une ligne chacun, son nom et ce qui lui reste, celui qui finit le premier en haut). Le geste qui réveille ne fait
   rien d'autre. Pendant un long programme (un yaourt dure 8 h), l'écran peut baisser sa luminosité,
   puis passer au noir avec l'étape et le temps restant ; les deux sont coupés par défaut, et une
   pause, la fin, une alerte, le couvercle ou la balance le rallument. Sur le Connect, l'**extinction
-  totale** (*Réglages › Écran*) coupe aussi l'alimentation de la base moteur et le rétroéclairage quand rien ne tourne ;
+  totale** (*Réglages › Écran*) coupe aussi l'alimentation de la base moteur et le rétroéclairage quand rien ne tourne
+  (un minuteur de cuisine en cours la retient, pour rester à l'écran) ;
   rien ne peut démarrer avant qu'on touche l'écran du robot, pas même depuis un téléphone. Pendant la veille, l'anneau de la molette
   garde sa lumière, la baisse (cinq niveaux, jamais plus forte qu'allumé) ou s'éteint. Sa luminosité
   allumé se règle aussi, et, si le code couleur est coupé, sa couleur allumé et en veille, parmi
