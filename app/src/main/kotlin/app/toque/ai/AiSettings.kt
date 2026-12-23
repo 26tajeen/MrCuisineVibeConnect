@@ -69,10 +69,14 @@ internal class AiSettings(context: Context) {
     var diets: Set<String>
         get() = AiDiets.of(p.getString("diets", "").orEmpty().split(',')).mapTo(LinkedHashSet()) { it.id }
         set(value) { p.edit().putString("diets", AiDiets.of(value).joinToString(",") { it.id }).apply() }
-    /** Une image pour chaque recette IA enregistrée (titre et ingrédients envoyés au modèle d'image). */
-    var images: Boolean
-        get() = p.getBoolean("images", true)
-        set(value) { p.edit().putBoolean("images", value).apply() }
+    /**
+     * Une image pour une recette IA enregistrée (titre et ingrédients envoyés au modèle d'image, demande payante) :
+     * [IMAGE_ASK] la propose à chaque fois, [IMAGE_ALWAYS] la crée sans demander, [IMAGE_NEVER] ne propose rien
+     * (la fiche de la recette permet toujours d'en créer une).
+     */
+    var images: String
+        get() = p.getString("imageMode", null)?.takeIf { it in imageModes } ?: IMAGE_ASK
+        set(value) { require(value in imageModes); p.edit().putString("imageMode", value).apply() }
     var imageModel: String
         get() = p.getString("imageModel", null)?.takeIf { it in AiModels.image } ?: AiModels.image.first()
         set(value) { require(value in AiModels.image); p.edit().putString("imageModel", value).apply() }
@@ -143,6 +147,10 @@ internal class AiSettings(context: Context) {
 
     companion object {
         private const val ALIAS = "toque.voice.openai.aes.v1"
+        const val IMAGE_ASK = "ask"
+        const val IMAGE_ALWAYS = "always"
+        const val IMAGE_NEVER = "never"
+        val imageModes = listOf(IMAGE_ASK, IMAGE_ALWAYS, IMAGE_NEVER)
         val languages = listOf("auto", "de", "en", "fr", "es", "it", "pl", "pt", "uk", "ca")
     }
 }

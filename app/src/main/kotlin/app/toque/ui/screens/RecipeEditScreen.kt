@@ -541,8 +541,13 @@ class RecipeEditScreen(a: MainActivity, private val start: Recipe, private val i
         if (page != null && page.recipe.id == r.id) a.replace(RecipeScreen(a, saved)) else a.push(RecipeScreen(a, saved))
         // Compte toqueapp.org relié : mise à jour en ligne, ou proposer de la publier.
         if (!saved.aiAssisted) SitePublish.afterSave(a, saved)
-        // Nouvelle recette IA : son image, si le réglage le demande (titre et ingrédients envoyés au modèle d'image).
-        else if (isNew && saved.image.isBlank() && AiSettings(c).images) AiImages.generate(a, saved)
+        // Nouvelle recette IA : son image, proposée ou créée d'office selon le réglage (demande payante).
+        else if (isNew && saved.image.isBlank() && AiImages.possible(a, saved)) when (AiSettings(c).images) {
+            AiSettings.IMAGE_ALWAYS -> AiImages.generate(a, saved)
+            AiSettings.IMAGE_ASK -> a.confirm(tr("Créer une image de la recette ?"),
+                tr("Le titre et les ingrédients de la recette seront envoyés à %s. Des frais API s'appliquent.", AiSettings(c).imageProvider.label),
+                tr("Créer l'image"), no = tr("Pas cette fois"), icon = Icon.Kind.BOLT) { AiImages.generate(a, saved) }
+        }
     }
 
     private fun delete() {

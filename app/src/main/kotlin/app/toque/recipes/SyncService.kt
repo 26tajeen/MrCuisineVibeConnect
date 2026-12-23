@@ -17,10 +17,8 @@ import app.toque.ToqueApp
 import app.toque.adb.AdbWifiJob
 import app.toque.core.i18n.tr
 import app.toque.core.recipes.AutoSync
-import app.toque.core.robot.RobotProfiles
 import app.toque.machine.MachineService
 import app.toque.ui.MainActivity
-import java.io.File
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -137,22 +135,14 @@ class SyncAlarm : BroadcastReceiver() {
 }
 
 class BootReceiver : BroadcastReceiver() {
-    private fun preserveWifiAdbOnC1(c: Context): Boolean {
-        if (Prefs(c).robot === RobotProfiles.MC_SMART_R818) return true
+    /** Smart C1 (carte Allwinner R818) : l'ADB par Wi-Fi y est le seul accès sans ouvrir le robot. La carte seule décide. */
+    private fun isR818(): Boolean {
         val board = listOf(Build.HARDWARE, Build.MODEL, Build.BOARD, Build.DEVICE).joinToString(" ").lowercase()
-        if ("r818" in board || "sun50i" in board || "peony" in board) return true
-        if (Build.VERSION.SDK_INT >= 29) {
-            if (File("/dev/ttyS2").exists()) return true
-            val hasSmartPkg = try {
-                c.packageManager.getPackageInfo(RobotProfiles.MC_SMART_R818.vendorPackage, 0); true
-            } catch (_: Exception) { false }
-            if (hasSmartPkg) return true
-        }
-        return false
+        return "r818" in board || "sun50i" in board || "peony" in board
     }
 
     override fun onReceive(c: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED && !preserveWifiAdbOnC1(c)) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED && !isR818()) {
             // ADB par Wi-Fi coupé à chaque démarrage (#63), même sur un robot mis à jour sans repasser par
             // setup-root.sh (toque-su.sh le fait déjà, s'il est là). Une commande root : hors du fil principal.
             val pending: PendingResult? = goAsync()

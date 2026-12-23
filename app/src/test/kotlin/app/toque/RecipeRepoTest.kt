@@ -563,26 +563,22 @@ class RecipeRepoTest {
         assertEquals("Velouté sauvé", repo.index.entry(first.id)?.title)
     }
 
-    @Test fun coldReadsRunOffMainThread() {
+    @Test fun adjustmentsArePreloadedOffMainThread() {
         val list = catalogue(5)
         oldDatabase(list, emptyList(), mapOf("r0" to RecipeAdjustments(note = "moins de sel")), emptyMap())
         val mainThread = Looper.getMainLooper().thread
         assertEquals(mainThread, Thread.currentThread())
 
-        val readThreads = ArrayList<Thread>()
         val adjThreads = ArrayList<Thread>()
         val repo = newRepo()
-        repo.onRecipeRead = { synchronized(readThreads) { readThreads += it } }
         repo.onAdjustmentsLoad = { synchronized(adjThreads) { adjThreads += it } }
 
-        // Lecture directe avant tout load() : ne doit jamais exécuter SQLite sur le fil principal.
+        // Lecture directe avant tout load() : les adaptations viennent du préchargement, sur le fil des recettes.
         val got = repo.get("r0")
         assertNotNull(got)
         assertEquals(list[0].title, got!!.title)
         assertEquals("moins de sel", repo.adjustmentsOf("r0").note)
 
-        assertTrue("lecture SQLite de recette attendue", readThreads.isNotEmpty())
-        assertTrue("lecture recette sur le fil principal : $readThreads", readThreads.none { it === mainThread })
         assertTrue("chargement adaptations sur le fil principal : $adjThreads", adjThreads.none { it === mainThread })
     }
 

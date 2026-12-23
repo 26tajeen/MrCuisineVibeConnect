@@ -359,7 +359,8 @@ class CompanionApi(private val hub: CompanionHub) : HttpHandler {
         val photo = segments.size == 4 && segments[0] == "api" && segments[1] == "recipes" && segments[3] == "image"
         return when {
             recipe || edit -> RecipeEdits.MAX_BODY_BYTES
-            photo -> MAX_PHOTO_BODY_BYTES
+            // 5 Mo gardés en mémoire avant même la réponse : seulement pour un téléphone appairé (jeton vérifié ici).
+            photo -> if (hub.pairing.authenticate(headers["authorization"]?.drop(7)?.trim())?.readOnly == false) MAX_PHOTO_BODY_BYTES else null
             else -> null
         }
     }

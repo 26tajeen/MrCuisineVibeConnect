@@ -20,15 +20,11 @@ U=$(stat -c %u /data/data/app.toque 2>/dev/null)
 P=/data/data/app.toque/shared_prefs/toque.xml
 R=$(sed -n 's/.*name="robotId">\([^<]*\)<.*/\1/p' $P 2>/dev/null)
 # ADB over Wi-Fi (#63): off after every restart, even if an earlier setup set persist.adb.tcp.port,
-# except on Smart C1 (Allwinner R818 / Android 10) where USB ADB is unavailable in Android and Wi-Fi ADB
-# is the sole non-disassembly recovery path (checked by hardware facts so first boot / cleared prefs stay safe).
+# except on the Smart C1 (Allwinner R818 board): USB ADB is unavailable once Android runs, so Wi-Fi ADB is the
+# only way in without opening the robot. Only the board decides: never a file, a setting or an Android version.
 PLAT="$(getprop ro.board.platform) $(getprop ro.hardware) $(getprop ro.product.model)"
-SDK="$(getprop ro.build.version.sdk)"
 KEEP_ADB=0
 case "$PLAT" in *r818*|*R818*|*sun50i*|*peony*) KEEP_ADB=1 ;; esac
-[ "$R" = mc-smart-r818 ] && KEEP_ADB=1
-[ -f /data/adb/service.d/99-adb-wifi.sh ] && KEEP_ADB=1
-[ -n "$SDK" ] && [ "$SDK" -ge 29 ] 2>/dev/null && [ -e /dev/ttyS2 ] && KEEP_ADB=1
 if [ "$KEEP_ADB" = 0 ]; then
   S=$(getprop service.adb.tcp.port)
   T=$(getprop persist.adb.tcp.port)

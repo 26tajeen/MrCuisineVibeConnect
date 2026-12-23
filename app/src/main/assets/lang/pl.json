@@ -1310,7 +1310,6 @@
   "Le titre et les ingrédients de la recette seront envoyés à %s. Des frais API s'appliquent.": "Tytuł i składniki przepisu zostaną wysłane do %s. Obowiązują opłaty za API.",
   "Quota IA atteint. Vérifiez votre crédit %s.": "Osiągnięto limit AI. Sprawdź środki %s.",
   "Votre demande et la recette affichée seront envoyées à %s. Une nouvelle version sera proposée.": "Twoje zapytanie i wyświetlony przepis zostaną wysłane do %s. Zostanie zaproponowana nowa wersja.",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients sont envoyés à %s pour créer une image du plat.": "Przy zapisywaniu przepisu AI jego tytuł i składniki są wysyłane do %s, aby utworzyć obraz potrawy.",
   "%s a refusé la clé API.": "%s odrzucił klucz API.",
   "%s refuse la demande : l'usage de l'API n'est pas activé ou payé pour ce compte.": "%s odrzuca żądanie: korzystanie z API nie jest włączone ani opłacone dla tego konta.",
   "%s refuse l'accès : modèle ou compte non autorisé.": "%s odmawia dostępu: model lub konto bez uprawnień.",
@@ -1325,5 +1324,9 @@
   "indices contradictoires entre Android et le port %s": "sprzeczne dane między Androidem a portem %s",
   "carte Smart non confirmée sur Android 10+": "niepotwierdzona płyta Smart na Androidzie 10+",
   "Android 10, R818, port %s": "Android 10, R818, port %s",
-  "La base n'a pas confirmé la commande : tout est arrêté": "Moduł sprzętowy nie potwierdził polecenia: wszystko zatrzymano"
+  "La base n'a pas confirmé la commande : tout est arrêté": "Moduł sprzętowy nie potwierdził polecenia: wszystko zatrzymano",
+  "Pas cette fois": "Nie tym razem",
+  "Demander à chaque fois": "Pytaj za każdym razem",
+  "Toujours": "Zawsze",
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Podczas zapisywania przepisu AI jego tytuł i składniki mogą zostać wysłane do %s, aby utworzyć zdjęcie dania. Każde zdjęcie jest rozliczane z Twojego klucza API."
 }

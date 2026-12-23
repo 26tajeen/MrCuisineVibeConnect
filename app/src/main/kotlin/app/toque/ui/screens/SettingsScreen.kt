@@ -415,8 +415,12 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         p.addView(link(tr("Régime et intolérances")) { a.push(AiDietScreen(a)) })
         aiDiets = hint("")
         p.addView(aiDiets, Ui.lp(b = 8))
-        p.addView(toggle(tr("Créer une image de la recette"), s.images) { s.images = it })
-        p.addView(hint(tr("À l'enregistrement d'une recette IA, son titre et ses ingrédients sont envoyés à %s pour créer une image du plat.", s.imageProvider.label)), Ui.lp(b = 8))
+        p.addView(choice(tr("Créer une image de la recette"), dropdown(listOf(
+            app.toque.ai.AiSettings.IMAGE_ASK to tr("Demander à chaque fois"),
+            app.toque.ai.AiSettings.IMAGE_ALWAYS to tr("Toujours"),
+            app.toque.ai.AiSettings.IMAGE_NEVER to tr("Jamais"),
+        ), s.images) { s.images = it }))
+        p.addView(hint(tr("À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.", s.imageProvider.label)), Ui.lp(b = 8))
         p.addView(choice(tr("Modèle d'image"), dropdown(s.imageProvider.image.map { it to it }, s.imageModel) { s.imageModel = it }))
         p.addView(choice(tr("Qualité de l'image"), dropdown(listOf("low" to tr("Basse"), "medium" to tr("Moyenne"), "high" to tr("Haute")),
             s.imageQuality) { s.imageQuality = it }))

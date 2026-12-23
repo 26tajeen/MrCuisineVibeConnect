@@ -13,7 +13,7 @@ import java.lang.ref.WeakReference
 /**
  * Images des recettes IA : une demande par recette à la fois, qui va au bout même si l'écran change.
  * L'image arrivée est rangée avec les photos des autres sources et son nom noté dans la recette ;
- * rien n'est créé sans que la personne l'ait demandé (réglage « image à l'enregistrement », ou la fiche).
+ * rien n'est créé sans que la personne l'ait demandé (à l'enregistrement, selon le réglage, ou depuis la fiche).
  */
 internal object AiImages {
     /** Recettes dont l'image est en cours de création (fil principal seulement). */

@@ -431,7 +431,7 @@ class AiAssistantTest {
         assertTrue(activity.current is RecipeEditScreen)
         assertNull(app.recipes.get(draft.id))
         shot("95-ki-entwurf-im-editor")
-        assertTrue(AiSettings(app).images)
+        assertEquals(AiSettings.IMAGE_ASK, AiSettings(app).images)
         var imageEvents = 0
         val unsubscribe = AiImages.listen { imageEvents++ }
         buttonOf("Speichern").performClick()
@@ -449,8 +449,15 @@ class AiAssistantTest {
         waitFor("recette IA enregistrée") { app.recipes.get(draft.id) != null }
         idle(3)
         val saved = app.recipes.get(draft.id)!!
-        // Réglage par défaut : l'image est demandée à l'enregistrement. La clé de l'essai est illisible :
-        // la demande s'arrête avant le réseau, la recette reste sans image et la fiche propose d'en créer une.
+        // Réglage par défaut : l'image, payante, est proposée après l'enregistrement ; rien ne part sans un oui.
+        assertNotNull(findShown("Rezeptbild erstellen?"))
+        assertNotNull(findShown("Diesmal nicht"))
+        assertEquals(0, imageEvents)
+        shot("96b-ki-bild-anbieten")
+        buttonOf("Bild erstellen").performClick()
+        idle(3)
+        // La clé de l'essai est illisible : la demande s'arrête avant le réseau, la recette reste sans image et la
+        // fiche propose d'en créer une.
         waitFor("demande d'image terminée") { imageEvents >= 2 && !AiImages.running(saved.id) }
         unsubscribe()
         assertTrue(app.recipes.get(draft.id)!!.image.isBlank())

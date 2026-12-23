@@ -299,8 +299,8 @@ adb shell su -c "pm disable-user --user 0 com.discovery.systemupdate"
 ```
 
 ### 7.2 Add a persistent Wi-Fi ADB safeguard (`/data/adb/service.d/99-adb-wifi.sh`)
-This marker file also signals Toque's boot script (`toque-su.sh` and `AdbWifi.disableOnBoot`) never
-to turn off Wi-Fi ADB on a C1:
+Toque recognises the R818 board by itself and never turns off Wi-Fi ADB on a C1; on every other robot it is
+turned off at each start. This script brings it back should Android drop it:
 
 ```bash
 adb shell su -c 'mkdir -p /data/adb/service.d && cat > /data/adb/service.d/99-adb-wifi.sh << "EOF"

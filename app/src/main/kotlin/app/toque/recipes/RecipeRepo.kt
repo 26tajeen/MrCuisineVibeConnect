@@ -85,8 +85,6 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
     private val recipeCache = android.util.LruCache<String, Recipe>(24)
     private val cacheVersion = AtomicInteger()
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "toque-recettes").apply { priority = Thread.NORM_PRIORITY - 1 } }
-    /** Lectures unitaires SQLite (hors fil principal et sans attendre une reconstruction sur [exec], grâce au mode WAL). */
-    private val readExec = Executors.newSingleThreadExecutor { r -> Thread(r, "toque-lecture") }
     /** Mises à jour de l'index en mémoire (recette perso enregistrée) sans attendre la base. */
     private val memo = Executors.newSingleThreadExecutor { r -> Thread(r, "toque-index") }
     private val main = Handler(Looper.getMainLooper())
@@ -137,9 +135,8 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
     internal val builds = AtomicInteger()
     internal var beforeFullLoad: (() -> Unit)? = null
     internal var afterBackfillChunk: ((Int) -> Unit)? = null
-    /** Essais : crochets pour simuler une écriture en échec et vérifier le fil des lectures SQLite. */
+    /** Essais : crochets pour simuler une écriture en échec et vérifier le fil du préchargement des adaptations. */
     internal var beforeUserWrite: ((String) -> Unit)? = null
-    internal var onRecipeRead: ((Thread) -> Unit)? = null
     internal var onAdjustmentsLoad: ((Thread) -> Unit)? = null
     /** Essais : le dernier chargement a dû relire toutes les recettes (fiches indisponibles). */
     @Volatile internal var usedFallback = false
@@ -517,7 +514,6 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
     }
 
     private fun readRecipe(db: SQLiteDatabase, id: String): Recipe? {
-        onRecipeRead?.invoke(Thread.currentThread())
         return db.rawQuery("SELECT json FROM recipes WHERE id = ?", arrayOf(id)).use { c ->
             if (!c.moveToFirst()) return null
             try {
@@ -528,12 +524,12 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
         }
     }
 
-    /** Lecture d'une recette (rapide : cache mémoire LRU, sinon une seule ligne SQLite hors fil appelant). */
+    /** Lecture d'une recette (rapide : cache mémoire LRU, sinon une seule ligne SQLite, lue sur le fil qui la demande : il l'attendrait de toute façon). */
     fun get(id: String): Recipe? {
         pendingFor(id)?.let { return it.recipe?.copy(favorite = isFavorite(id)) }
         recipeCache.get(id)?.let { return it.copy(favorite = isFavorite(id)) }
         val ver = cacheVersion.get()
-        val r = readExec.submit<Recipe?> { readRecipe(helper.readableDatabase, id) }.get() ?: return null
+        val r = readRecipe(helper.readableDatabase, id) ?: return null
         if (cacheVersion.get() == ver && pendingFor(id) == null) recipeCache.put(id, r)
         return r.copy(favorite = isFavorite(id))
     }
@@ -1138,10 +1134,8 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
     /** Essais : arrête les fils et ferme la base. */
     internal fun close() {
         exec.shutdown()
-        readExec.shutdown()
         memo.shutdown()
         exec.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)
-        readExec.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)
         helper.close()
     }
 

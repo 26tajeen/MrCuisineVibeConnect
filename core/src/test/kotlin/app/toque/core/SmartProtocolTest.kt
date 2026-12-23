@@ -142,6 +142,8 @@ class SmartProtocolTest {
             r[0] = 0xAA.toByte(); r[2] = Smart.RX_L.toByte(); r[3] = 1; r[4] = 0x0F
             r[7] = seq.toByte(); r[8] = 8; r[9] = Smart.CMD_SET.toByte(); r[10] = 0x0C; r[11] = 0x12
             r[12] = status.toByte(); r[Smart.RX_RETURN_CODE] = rc.toByte(); r[25] = speed.toByte(); r[28] = fn.toByte()
+            // La base reprend aussi le décompte envoyé (60 s : 1 min).
+            r[40] = 1
             r[Smart.RX_L] = Smart.checksum(r, Smart.RX_L).toByte()
             return r
         }

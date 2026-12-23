@@ -168,9 +168,11 @@ class CompanionPhotoNotesTest {
 
     @Test fun thePhotoBodyGetsItsOwnLargerBoundOnlyWithAToken() {
         val f = Fixture()
-        val auth = mapOf("authorization" to "Bearer x")
+        val auth = mapOf("authorization" to "Bearer " + f.pair())
         val segments = listOf("api", "recipes", "perso-veloute", "image")
-        // 4 Mo en base64 tiennent ; seulement pour cette route, et seulement avec un en-tête Authorization.
+        // 4 Mo en base64 tiennent ; seulement pour cette route, et seulement avec le jeton d'un téléphone appairé.
+        assertNull("jeton inconnu", f.api.maxBodyBytes("POST", segments, mapOf("authorization" to "Bearer x")))
+        assertNull("jeton inconnu", f.api.maxBodyBytes("POST", segments, mapOf("authorization" to "Bearer " + "0".repeat(64))))
         val bound = f.api.maxBodyBytes("POST", segments, auth)
         assertNotNull(bound)
         assertTrue(bound!! >= (CompanionApi.MAX_IMAGE_BYTES + 2) / 3 * 4 + 64)
