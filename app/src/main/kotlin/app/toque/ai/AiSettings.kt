@@ -84,6 +84,11 @@ internal class AiSettings(context: Context) {
         get() = p.getFloat("lastImageCost", 0f).toDouble()
         set(value) { p.edit().putFloat("lastImageCost", value.toFloat()).apply() }
 
+    /** Durée de la dernière recette reçue, en secondes, dite pendant l'attente de la suivante ; 0 tant qu'il n'y en a pas eu. */
+    var lastRecipeSeconds: Int
+        get() = p.getInt("lastRecipeSeconds", 0).coerceIn(0, 3600)
+        set(value) { p.edit().putInt("lastRecipeSeconds", value.coerceIn(0, 3600)).apply() }
+
     /** Chaque fournisseur a sa clé, chiffrée par la même clé du Keystore (celle d'OpenAI garde son nom d'avant). */
     private fun keySlot(provider: AiProvider) = slot("encryptedKey", provider)
     fun hasKey(provider: AiProvider): Boolean = p.contains(keySlot(provider))

@@ -143,7 +143,13 @@ private object Edit {
  * ligne chacun, « 500 g de farine ») et étapes, chacune avec son réglage du robot et sa pesée si
  * besoin. Les réglages passent par les mêmes limites de sécurité que la cuisson manuelle.
  */
-class RecipeEditScreen(a: MainActivity, private val start: Recipe, private val isNew: Boolean) : Screen(a) {
+class RecipeEditScreen(
+    a: MainActivity,
+    private val start: Recipe,
+    private val isNew: Boolean,
+    /** Une proposition IA qui prend la place de la recette enregistrée sous cet identifiant. */
+    private val replaces: Boolean = false,
+) : Screen(a) {
     companion object {
         /** Durée du message « Ingrédient supprimé · Rétablir ». */
         const val UNDO_MS = 6000L
@@ -164,10 +170,10 @@ class RecipeEditScreen(a: MainActivity, private val start: Recipe, private val i
         opened[this] = true
     }
 
-    override val title = if (isNew) tr("Nouvelle recette") else tr("Modifier la recette")
+    override val title = if (isNew) tr("Nouvelle recette") else if (replaces) tr("Remplacer la recette") else tr("Modifier la recette")
     private var draft = start
     /** Une copie d'une recette Lidl est déjà une nouveauté à enregistrer. */
-    private var dirty = isNew && start.title.isNotBlank()
+    private var dirty = (isNew || replaces) && start.title.isNotBlank()
     private val metaBox by lazy { Ui.vertical(c) }
     private val ingredientsBox by lazy { Ui.vertical(c) }
     private val stepsBox by lazy { Ui.vertical(c) }
@@ -530,7 +536,9 @@ class RecipeEditScreen(a: MainActivity, private val start: Recipe, private val i
         val r = if (storedImage.isNotBlank()) edited.copy(image = storedImage) else edited
         // Le nombre de personnes vient d'être choisi ici : la fiche s'ouvre à ce nombre.
         val adj = a.app.recipes.adjustmentsOf(r.id)
-        if (adj.servings != 0) a.app.recipes.setAdjustments(r.id, adj.copy(servings = 0))
+        // Une proposition qui remplace la recette : les quantités et réglages retouchés valaient pour l'ancienne version, seule la note reste.
+        if (replaces) { if (adj != RecipeAdjustments(note = adj.note)) a.app.recipes.setAdjustments(r.id, RecipeAdjustments(note = adj.note)) }
+        else if (adj.servings != 0) a.app.recipes.setAdjustments(r.id, adj.copy(servings = 0))
         a.app.recipes.saveUser(r)
         dirty = false
         a.toast(tr("Recette enregistrée dans Mes recettes"), Ui.OK)

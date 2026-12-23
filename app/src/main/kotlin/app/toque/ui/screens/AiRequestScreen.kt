@@ -29,6 +29,8 @@ internal class AiRequestScreen(
     private val original: Recipe? = null,
     private val onSearch: ((String, AiSearch?) -> Unit)? = null,
     private val automaticSearch: Boolean = false,
+    /** La recette perso d'où part la modification : la proposition pourra la remplacer. */
+    private val target: Recipe? = null,
 ) : Screen(a) {
     override val title = when {
         onSearch != null -> tr("Recherche vocale")
@@ -47,6 +49,16 @@ internal class AiRequestScreen(
     private var task: AiClient.Task? = null
     private var first = true
     private var active = false
+    /** Début de la demande de recette en cours (horloge du robot), pour le temps écoulé affiché. */
+    private var startedAt = 0L
+    /** Chaque seconde pendant qu'une recette s'écrit : le temps qui passe montre que la demande vit toujours. */
+    private val tick = object : Runnable {
+        override fun run() {
+            if (task == null || onSearch != null || !::status.isInitialized) return
+            waitingAt(((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt())
+            status.postDelayed(this, 1000)
+        }
+    }
 
     override fun build(): View {
         val content = Ui.vertical(c)
@@ -92,6 +104,7 @@ internal class AiRequestScreen(
             if (task != null) {
                 task?.cancel()
                 task = null
+                status.removeCallbacks(tick)
                 status.text = cost()
                 render()
             } else if (onSearch != null) finishSearch(input.text.toString().trim(), null)
@@ -172,6 +185,7 @@ internal class AiRequestScreen(
         if (access() != null) { status.text = cost(); return }
         a.hideKeyboard()
         status.text = tr("Demande IA en cours…")
+        startedAt = android.os.SystemClock.elapsedRealtime()
         if (onSearch != null) {
             val lang = a.prefs.recipeLanguage.takeUnless { it == "auto" } ?: app.toque.core.i18n.I18n.code
             task = AiClient.search(c, prompt, lang) { result ->
@@ -184,13 +198,25 @@ internal class AiRequestScreen(
         } else {
             task = AiClient.recipe(c, prompt, original) { result ->
                 task = null
+                status.removeCallbacks(tick)
+                // Le temps mis cette fois-ci sera dit pendant l'attente de la prochaine recette.
+                if (result.value != null)
+                    AiSettings(c).lastRecipeSeconds = ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()
                 if (active && a.current === this) {
-                    if (result.value != null) a.replace(AiProposalScreen(a, result.value))
+                    if (result.value != null) a.replace(AiProposalScreen(a, result.value, target))
                     else { status.text = result.error; render() }
                 }
             }
+            // Une recette met souvent une minute : l'écran le dit et compte le temps, pour qu'on n'annule pas trop tôt.
+            waitingAt(0)
+            status.postDelayed(tick, 1000)
         }
         render()
+    }
+
+    /** Ce que l'écran dit après [seconds] secondes d'attente d'une recette. */
+    internal fun waitingAt(seconds: Int) {
+        status.text = waiting(seconds, AiSettings(c).lastRecipeSeconds)
     }
 
     private fun finishSearch(prompt: String, spec: AiSearch?) {
@@ -203,6 +229,7 @@ internal class AiRequestScreen(
         task?.cancel()
         task = null
         if (::status.isInitialized) {
+            status.removeCallbacks(tick)
             status.text = cost()
             render()
         }
@@ -216,5 +243,26 @@ internal class AiRequestScreen(
         micButton.visibility = if (AiSettings(c).speechReady) View.VISIBLE else View.GONE
         Ui.setButtonEnabled(micButton, active && task == null)
         Ui.setButtonEnabled(alternate, active)
+    }
+
+    companion object {
+        /** À partir de là l'attente est dite longue, avec le temps que Toque attend encore au plus. */
+        const val LONG_SECONDS = 60
+
+        private fun clock(seconds: Int) = "%d:%02d".format(java.util.Locale.ROOT, seconds / 60, seconds % 60)
+
+        /**
+         * Ce que l'écran dit pendant qu'une recette s'écrit : le temps écoulé d'abord, puis à quoi s'attendre
+         * ([lastSeconds] : le temps de la dernière recette, 0 s'il n'y en a pas eu). Le modèle ne renvoie rien
+         * avant d'avoir fini : sans cela, une minute d'attente ressemble à une panne.
+         */
+        fun waiting(elapsedSeconds: Int, lastSeconds: Int): String {
+            val head = tr("L'IA écrit la recette… %s", clock(elapsedSeconds))
+            val body = if (elapsedSeconds < LONG_SECONDS)
+                tr("Cela prend souvent une minute ou plus. Restez sur cet écran.") +
+                    (if (lastSeconds > 0) " " + tr("La dernière fois : %s.", clock(lastSeconds)) else "")
+            else tr("C'est long, mais la demande est toujours en cours. Toque attend %d minutes au plus.", AiClient.RECIPE_WAIT_MS / 60_000)
+            return head + "\n" + body
+        }
     }
 }

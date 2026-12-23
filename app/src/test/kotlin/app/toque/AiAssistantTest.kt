@@ -23,6 +23,7 @@ import app.toque.core.ai.AiProviders
 import app.toque.core.ai.AiRecipes
 import app.toque.core.i18n.I18n
 import app.toque.core.i18n.tr
+import app.toque.core.recipes.RecipeAdjustments
 import app.toque.core.recipes.Recipe
 import app.toque.core.recipes.UserRecipes
 import app.toque.machine.MachineService
@@ -726,15 +727,16 @@ class AiAssistantTest {
         assertTrue(s.textReady)
         assertEquals("mistral-large-4-0", s.textModel)
         assertEquals("mistral-small-latest", s.searchModel)
-        s.textModel = "mistral-5-flash"
         s.textProvider = openai
         assertEquals("gpt-6.2-sol", s.textModel)
         assertEquals("gpt-6-luna", s.searchModel)
         s.textProvider = mistral
-        assertEquals("mistral-5-flash", s.textModel)
-        // Un réglage d'une version précédente (le petit modèle, retiré du choix) revient au modèle par défaut.
-        prefs.edit().putString("text.mistral", "mistral-small-latest").commit()
         assertEquals("mistral-large-4-0", s.textModel)
+        // Un réglage d'une version précédente (le petit modèle ou Mistral 5 Flash, retirés du choix) revient au modèle par défaut.
+        for (old in listOf("mistral-small-latest", "mistral-5-flash")) {
+            prefs.edit().putString("text.mistral", old).commit()
+            assertEquals("mistral-large-4-0", s.textModel)
+        }
         s.textModel = "mistral-large-4-0"
         s.speechProvider = openai
         assertEquals("gpt-transcribe", s.transcriptionModel)
@@ -868,6 +870,112 @@ class AiAssistantTest {
         // Ce qui part au modèle : les consignes des deux régimes, rien des autres.
         val sent = AiDiets.instructions(AiSettings(app).diets)
         assertTrue(sent.contains("- Vegan:") && sent.contains("- Lactose intolerance:") && !sent.contains("Kosher"))
+    }
+
+    /** Pendant qu'une recette s'écrit, l'écran compte le temps et dit à quoi s'attendre : une minute d'attente n'est pas une panne. */
+    /** Une recette perso enregistrée, puis la proposition IA faite à partir d'elle, jusqu'à la question « nouvelle ou remplacer ». */
+    private fun proposalForAnOwnRecipe(app: ScreenshotApp): Pair<Recipe, Recipe> {
+        I18n.select("de")
+        assistantReady()
+        val draft = AiProtocol.parseRecipe(answer)
+        val own = draft.copy(id = "perso-alte-suppe", title = "Alte Suppe", aiGenerated = false, image = "alt.jpg")
+        save(app, own)
+        app.recipes.setAdjustments(own.id, RecipeAdjustments(note = "Notiz", servings = 6))
+        activity.push(RecipeScreen(activity, app.recipes.get(own.id)!!))
+        idle(3)
+        activity.push(AiProposalScreen(activity, draft, app.recipes.get(own.id)))
+        idle(3)
+        buttonOf("Prüfen und speichern").performClick()
+        idle(3)
+        // Rien n'est décidé : la proposition est toujours là, avec la question.
+        assertTrue(activity.current is AiProposalScreen)
+        assertNotNull(findShown("Vorschlag speichern"))
+        assertNotNull(findShown("Er kann ein neues Rezept werden oder „Alte Suppe“ ersetzen: Die alte Fassung ist dann weg."))
+        assertNotNull(findShown("Rezept ersetzen"))
+        return own to draft
+    }
+
+    /** Par défaut (le bouton mis en avant, la molette), la proposition devient une nouvelle recette : l'ancienne ne change pas. */
+    @Test fun aChangedOwnRecipeIsSavedAsANewRecipeByDefault() {
+        val app = start()
+        val (own, draft) = proposalForAnOwnRecipe(app)
+        shot("99f-ki-ersetzen-oder-neu")
+        activity.overlayKnob!!.press()
+        idle(3)
+        val editor = activity.current
+        assertTrue(editor is RecipeEditScreen)
+        assertEquals(tr("Nouvelle recette"), editor!!.title)
+        assertEquals("Alte Suppe", app.recipes.get(own.id)!!.title)
+        assertNull(app.recipes.get(draft.id))
+    }
+
+    /** Sur demande, la proposition prend la place de la recette : même identifiant, même photo, relue et confirmée comme toute recette IA. */
+    @Test fun aProposalCanReplaceTheOwnRecipeItChanges() {
+        val app = start()
+        val (own, draft) = proposalForAnOwnRecipe(app)
+        buttonOf("Rezept ersetzen").performClick()
+        idle(3)
+        assertTrue(activity.current is RecipeEditScreen)
+        assertEquals("Rezept ersetzen", activity.current!!.title)
+        // L'éditeur seulement : la recette enregistrée n'a pas encore changé.
+        assertEquals("Alte Suppe", app.recipes.get(own.id)!!.title)
+        buttonOf("Speichern").performClick()
+        idle(3)
+        assertNotNull(findShown("KI-Rezept prüfen"))
+        assertEquals("Alte Suppe", app.recipes.get(own.id)!!.title)
+        findAll(decor, "Speichern").filter { shown(it) }.last().let { t ->
+            var x: View = t
+            while (!x.isClickable) x = x.parent as View
+            x.performClick()
+        }
+        waitFor("recette remplacée") { app.recipes.get(own.id)?.title == draft.title }
+        idle(3)
+        val saved = app.recipes.get(own.id)!!
+        assertEquals("alt.jpg", saved.image)
+        assertTrue(saved.aiAssisted)
+        assertEquals(draft.steps.map { it.text }, saved.steps.map { it.text })
+        assertNull(app.recipes.get(draft.id))
+        // La note reste ; le nombre de personnes retouché valait pour l'ancienne version.
+        assertEquals(RecipeAdjustments(note = "Notiz"), app.recipes.adjustmentsOf(own.id))
+        val page = activity.current
+        assertTrue(page is RecipeScreen)
+        assertEquals(own.id, (page as RecipeScreen).recipe.id)
+    }
+
+    @Test fun theRequestScreenCountsTheTimeWhileARecipeIsWritten() {
+        val app = start()
+        I18n.select("de")
+        assistantReady()
+        val usual = "Das dauert oft eine Minute oder länger. Bleib auf diesem Bildschirm."
+        // Le temps écoulé d'abord ; le temps de la dernière recette dès qu'il y en a eu une.
+        assertEquals("Die KI schreibt das Rezept … 0:00\n$usual", AiRequestScreen.waiting(0, 0))
+        assertEquals("Die KI schreibt das Rezept … 0:23\n$usual Letztes Mal: 1:07.", AiRequestScreen.waiting(23, 67))
+        // Au-delà d'une minute : la demande vit toujours, et Toque dit combien il attend au plus.
+        assertEquals("Die KI schreibt das Rezept … 1:05\nDas dauert länger, die Anfrage läuft aber noch. Toque wartet höchstens 3 Minuten.",
+            AiRequestScreen.waiting(AiRequestScreen.LONG_SECONDS + 5, 67))
+        assertEquals(180_000, AiClient.RECIPE_WAIT_MS)
+
+        // À l'écran, à la place du coût : les deux lignes tiennent au-dessus des boutons.
+        AiSettings(app).lastRecipeSeconds = 67
+        assertEquals(67, AiSettings(app).lastRecipeSeconds)
+        activity.push(AiRequestScreen(activity, "Kürbissuppe ohne Sahne für vier Personen"))
+        idle(3)
+        (activity.current as AiRequestScreen).waitingAt(23)
+        idle(2)
+        val shown = findShown("Die KI schreibt das Rezept … 0:23\n$usual Letztes Mal: 1:07.")
+        assertNotNull(shown)
+        val at = IntArray(2)
+        shown!!.getLocationOnScreen(at)
+        val button = buttonOf("KI-Rezept erstellen")
+        val below = IntArray(2)
+        button.getLocationOnScreen(below)
+        assertTrue("texte au-dessus des boutons", at[1] + shown.height <= below[1])
+        assertTrue("boutons à l'écran", below[1] + button.height <= 600)
+        shot("99d-ki-anfrage-wartet")
+        (activity.current as AiRequestScreen).waitingAt(65)
+        idle(2)
+        assertNotNull(findShown("Die KI schreibt das Rezept … 1:05\nDas dauert länger, die Anfrage läuft aber noch. Toque wartet höchstens 3 Minuten."))
+        shot("99e-ki-anfrage-wartet-lange")
     }
 
     /** L'image reçue est décodée, réduite et rangée sous un nom à elle ; la fiche propose la création ; l'image part avec la recette. */
