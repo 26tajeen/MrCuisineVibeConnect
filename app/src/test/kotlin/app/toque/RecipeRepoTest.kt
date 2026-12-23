@@ -534,4 +534,73 @@ class RecipeRepoTest {
         assertEquals(31, again.count)
         assertEquals(before, ownerData())
     }
+
+    @Test fun failedUserWriteIsNotLostOnRefresh() {
+        val repo = newRepo()
+        repo.load()
+        waitFor("index prêt") { repo.loaded }
+
+        val first = Recipe(id = "perso-echec", title = "Velouté fragile", steps = listOf(Step("Cuire.")), source = RecipeSource.USER)
+        val second = Recipe(id = "perso-ok", title = "Compote sûre", steps = listOf(Step("Cuire.")), source = RecipeSource.USER)
+        var failFirst = true
+        repo.beforeUserWrite = { id -> if (id == first.id && failFirst) throw IllegalStateException("disque plein") }
+
+        repo.saveUser(first)
+        repo.saveUser(second)
+        // Une écriture ultérieure réussit (writtenSeq avance) et un rechargement publie un nouvel index.
+        repo.refresh()
+
+        assertNotNull("la recette dont l'écriture a échoué doit rester dans l'index", repo.index.entry(first.id))
+        assertEquals(first.title, repo.get(first.id)?.title)
+        assertNotNull(repo.index.entry(second.id))
+
+        // Une nouvelle sauvegarde réussie de la même recette l'enregistre en base et remplace l'échec précédent.
+        failFirst = false
+        val updated = first.copy(title = "Velouté sauvé")
+        repo.saveUser(updated)
+        repo.refresh()
+        assertEquals("Velouté sauvé", repo.get(first.id)?.title)
+        assertEquals("Velouté sauvé", repo.index.entry(first.id)?.title)
+    }
+
+    @Test fun coldReadsRunOffMainThread() {
+        val list = catalogue(5)
+        oldDatabase(list, emptyList(), mapOf("r0" to RecipeAdjustments(note = "moins de sel")), emptyMap())
+        val mainThread = Looper.getMainLooper().thread
+        assertEquals(mainThread, Thread.currentThread())
+
+        val readThreads = ArrayList<Thread>()
+        val adjThreads = ArrayList<Thread>()
+        val repo = newRepo()
+        repo.onRecipeRead = { synchronized(readThreads) { readThreads += it } }
+        repo.onAdjustmentsLoad = { synchronized(adjThreads) { adjThreads += it } }
+
+        // Lecture directe avant tout load() : ne doit jamais exécuter SQLite sur le fil principal.
+        val got = repo.get("r0")
+        assertNotNull(got)
+        assertEquals(list[0].title, got!!.title)
+        assertEquals("moins de sel", repo.adjustmentsOf("r0").note)
+
+        assertTrue("lecture SQLite de recette attendue", readThreads.isNotEmpty())
+        assertTrue("lecture recette sur le fil principal : $readThreads", readThreads.none { it === mainThread })
+        assertTrue("chargement adaptations sur le fil principal : $adjThreads", adjThreads.none { it === mainThread })
+    }
+
+    @Test fun earlySetAdjustmentsSurvivesPreload() {
+        val list = catalogue(3)
+        oldDatabase(list, emptyList(), mapOf("r0" to RecipeAdjustments(note = "ancienne note")), emptyMap())
+
+        val repo = newRepo()
+        val fresh = RecipeAdjustments(note = "nouvelle note")
+        repo.setAdjustments("r0", fresh)
+        repo.load()
+        waitFor("index complet") { repo.loaded && repo.index.full }
+
+        assertEquals("nouvelle note", repo.adjustmentsOf("r0").note)
+        closeAll()
+
+        // Persistance confirmée après réouverture.
+        val again = newRepo()
+        assertEquals("nouvelle note", again.adjustmentsOf("r0").note)
+    }
 }
