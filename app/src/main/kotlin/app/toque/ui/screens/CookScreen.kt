@@ -678,7 +678,8 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
         val box = offerBox ?: return
         val timers = Timers.of(a)
         val label = timerLabel(index)
-        val mine = timers.running.firstOrNull { it.label == label }
+        // Par sa clé : le minuteur de l'étape reste le sien quand on lui donne un autre nom.
+        val mine = timers.running.firstOrNull { it.key == label }
         val state = mine?.id?.toString() ?: "offer"
         if (state != offerState) {
             offerState = state
@@ -687,7 +688,7 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
             if (mine == null) {
                 box.addView(Ui.button(c, tr("Minuteur %s", StepDurations.label(offerSeconds)), Ui.Style.PRIMARY, Icon.Kind.TIMER, height = 60, textSize = 20f) {
                     if (!timers.canAdd()) a.toast(tr("%d minuteurs au plus en même temps", KitchenTimerList.MAX), Ui.WARN)
-                    else timers.start(label, offerSeconds * 1000L)
+                    else timers.start(label, offerSeconds * 1000L, key = label)
                 }, Ui.flp(Ui.MATCH, Ui.WRAP))
             } else {
                 val b = Ui.button(c, "", Ui.Style.SECONDARY, Icon.Kind.TIMER, height = 60, textSize = 20f) { TimerPanel.open(a) }

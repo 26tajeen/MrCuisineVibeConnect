@@ -9,8 +9,11 @@ import app.toque.core.json.str
  * Minuteur de cuisine : indépendant de la machine (ni moteur ni chauffe). [endsAt] est compté sur
  * une horloge qui ne saute pas (temps écoulé depuis le démarrage de la tablette) : l'heure murale du
  * robot n'a pas de pile et se corrige par le réseau après un démarrage.
+ *
+ * [label] est le nom affiché, que l'on peut changer ([KitchenTimerList.rename]). [key] dit ce qui a lancé
+ * le minuteur (une étape de recette) et ne change pas quand on le renomme ; vide : lancé à la main.
  */
-data class KitchenTimer(val id: Long, val label: String, val durationMs: Long, val endsAt: Long) {
+data class KitchenTimer(val id: Long, val label: String, val durationMs: Long, val endsAt: Long, val key: String = "") {
     fun remaining(now: Long): Long = maxOf(0L, endsAt - now)
     fun ended(now: Long): Boolean = now >= endsAt
 }
@@ -30,11 +33,23 @@ class KitchenTimerList {
     fun canAdd(now: Long): Boolean = running(now).size < MAX
 
     /** Null : déjà [MAX] minuteurs en cours, ou durée hors limites. */
-    fun add(label: String, durationMs: Long, now: Long): KitchenTimer? {
+    fun add(label: String, durationMs: Long, now: Long, key: String = ""): KitchenTimer? {
         if (!canAdd(now) || durationMs < MIN_MS || durationMs > MAX_MS) return null
-        val t = KitchenTimer(nextId++, label, durationMs, now + durationMs)
+        val t = KitchenTimer(nextId++, label, durationMs, now + durationMs, key)
         items += t
         return t
+    }
+
+    /**
+     * Donne le nom [label] (nettoyé, voir [cleanLabel]) au minuteur [id], en cours ou terminé. Rien d'autre
+     * ne change. Faux : minuteur inconnu, ou nom vide.
+     */
+    fun rename(id: Long, label: String): Boolean {
+        val i = items.indexOfFirst { it.id == id }
+        val name = cleanLabel(label)
+        if (i < 0 || name.isEmpty()) return false
+        items[i] = items[i].copy(label = name)
+        return true
     }
 
     /** Ajoute [ms] au minuteur [id] encore en cours (« +1 min »). */
@@ -61,7 +76,9 @@ class KitchenTimerList {
         "boot" to bootId,
         "savedAt" to now,
         "next" to nextId,
-        "timers" to items.map { linkedMapOf("id" to it.id, "label" to it.label, "duration" to it.durationMs, "endsAt" to it.endsAt) },
+        "timers" to items.map {
+            linkedMapOf("id" to it.id, "label" to it.label, "duration" to it.durationMs, "endsAt" to it.endsAt, "key" to it.key)
+        },
     ))
 
     companion object {
@@ -69,6 +86,19 @@ class KitchenTimerList {
         const val MAX = 3
         const val MIN_MS = 10_000L
         const val MAX_MS = 12 * 3_600_000L
+        /** Longueur d'un nom saisi au clavier, au plus. */
+        const val MAX_LABEL = 40
+
+        /**
+         * Un nom saisi au clavier : sur une ligne, sans espaces en trop, [MAX_LABEL] caractères au plus (un
+         * caractère codé sur deux unités n'est pas coupé en deux).
+         */
+        fun cleanLabel(text: String): String {
+            val s = text.trim().replace(Regex("\\s+"), " ")
+            if (s.length <= MAX_LABEL) return s
+            val end = if (Character.isHighSurrogate(s[MAX_LABEL - 1])) MAX_LABEL - 1 else MAX_LABEL
+            return s.substring(0, end).trim()
+        }
 
         /**
          * Reprend les minuteurs enregistrés par [text]. Le temps écoulé repart de zéro à chaque démarrage
@@ -87,7 +117,9 @@ class KitchenTimerList {
                 val id = (o["id"] as? Number)?.toLong() ?: return@mapNotNull null
                 val duration = (o["duration"] as? Number)?.toLong() ?: return@mapNotNull null
                 val end = (o["endsAt"] as? Number)?.toLong() ?: return@mapNotNull null
-                KitchenTimer(id, o.str("label").orEmpty(), duration, end)
+                val label = o.str("label").orEmpty()
+                // Enregistré avant les noms : le minuteur d'une étape se reconnaissait à son libellé.
+                KitchenTimer(id, label, duration, end, o.str("key") ?: label)
             }
             val savedBoot = m.str("boot").orEmpty()
             val savedAt = (m["savedAt"] as? Number)?.toLong() ?: 0L

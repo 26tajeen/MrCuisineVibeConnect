@@ -56,10 +56,16 @@ class Timers private constructor(val app: ToqueApp) {
 
     fun canAdd(): Boolean = list.canAdd(now())
 
-    fun start(label: String, ms: Long): KitchenTimer? {
-        val t = list.add(label, ms, now()) ?: return null
+    /** [key] : ce qui lance le minuteur (une étape de recette), pour le retrouver même renommé. */
+    fun start(label: String, ms: Long, key: String = ""): KitchenTimer? {
+        val t = list.add(label, ms, now(), key) ?: return null
         changed()
         return t
+    }
+
+    /** Donne un autre nom à un minuteur, en cours ou terminé. */
+    fun rename(id: Long, label: String) {
+        if (list.rename(id, label)) changed()
     }
 
     fun extend(id: Long, ms: Long) {
