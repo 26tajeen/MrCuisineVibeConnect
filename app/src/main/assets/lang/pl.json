@@ -1145,5 +1145,11 @@
   "fin %s": "koniec %s",
   "fin estimée vers %s": "przewidywany koniec ok. %s",
   "Émulation des programmes du Smart": "Emuluj programy Smart",
-  "Ajoute les programmes automatiques du Smart, adaptés aux paliers de température du Connect.": "Dodaje kompatybilne programy automatyczne Smart, dopasowane do poziomów temperatury Connect."
+  "Ajoute les programmes automatiques du Smart, adaptés aux paliers de température du Connect.": "Dodaje kompatybilne programy automatyczne Smart, dopasowane do poziomów temperatury Connect.",
+  "Le robot n'enregistre pas les photos du téléphone": "Robot nie zapisuje zdjęć z telefonu",
+  "Le robot n'enregistre pas les notes du téléphone": "Robot nie zapisuje notatek z telefonu",
+  "Notes trop longues : %d caractères au plus": "Notatki za długie: najwyżej %d znaków",
+  "Photo trop lourde : %d Mo au plus": "Zdjęcie za duże: najwyżej %d MB",
+  "Image illisible : JPEG, PNG ou WebP attendu": "Nieczytelny obraz: oczekiwano JPEG, PNG lub WebP",
+  "Le robot n'a pas pu enregistrer la photo": "Robot nie mógł zapisać zdjęcia"
 }
