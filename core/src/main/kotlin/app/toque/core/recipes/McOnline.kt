@@ -9,6 +9,7 @@ import app.toque.core.json.list
 import app.toque.core.json.obj
 import app.toque.core.json.str
 import app.toque.core.machine.Accessory
+import java.util.Locale
 
 /**
  * Recettes publiées sur monsieur-cuisine.com, lues directement par l'API publique du site
@@ -25,7 +26,7 @@ object McOnline {
     const val DEVICE = "MC2.0"
     const val PAGE_SIZE = 100
     /** Version de la lecture des fiches : à augmenter quand elle change, pour que la synchro les relise toutes. */
-    const val PARSER = 4
+    const val PARSER = 5
     /** Préfixe des identifiants Toque des recettes du site (« mc- » : celles de l'appli d'origine). */
     const val ID_PREFIX = "web-"
 
@@ -328,15 +329,27 @@ object McOnline {
      */
     private fun steps(raw: List<Map<String, Any?>>): List<Step> {
         val out = ArrayList<Step>()
+        // Une étape « Mode » sans texte ni réglage est une étape dont le site a perdu le texte : elle
+        // n'est pas montrée, mais le réglage qui la suit n'est pas rattaché à l'étape d'avant.
+        var lost = false
+        // Pesées rattachées ici à l'étape d'avant (pas venues du site avec son texte).
         for (s in raw.sortedBy { it.int("order") ?: 0 }) {
             val description = s.str("description")?.trim().orEmpty()
-            val name = s.str("name")?.trim().orEmpty()
+            // « Mode », « Step » : nom par défaut d'une étape sans texte, pas une consigne.
+            val name = s.str("name")?.trim().orEmpty().takeUnless { it.lowercase(Locale.ROOT) in PLACEHOLDER_NAMES }.orEmpty()
             val ds = s["deviceSetting"]?.obj()?.takeIf { it.isNotEmpty() }
             val text = description.ifEmpty { if (ds == null) name else "" }
+            // Le même texte deux fois de suite sans programme entre les deux : un doublon du site, gardé
+            // une fois (avec son réglage s'il en a un). Séparé par un programme, il est gardé deux fois
+            // (« racler… », réglage, « racler… » : deux gestes).
+            val last = if (lost) null else out.lastOrNull()
+            val repeated = text.isNotEmpty() && last != null && last.machine == null && last.text == text
             if (ds == null) {
-                if (text.isNotEmpty()) out += Step(text)
+                if (text.isEmpty()) lost = true
+                else if (!repeated) { out += Step(text); lost = false }
                 continue
             }
+            if (repeated && last!!.weigh == null) out.removeAt(out.size - 1)
             val mode = ds.str("mode")?.trim()?.lowercase().orEmpty()
             val settings = ds["settings"].list().map { it.obj() }.sortedBy { it.int("order") ?: 0 }.ifEmpty { listOf(emptyMap()) }
             for ((k, st) in settings.withIndex()) {
@@ -347,7 +360,20 @@ object McOnline {
                         if (label.isNotEmpty()) out += Step(label)
                         continue
                     }
-                    out += Step(label.ifEmpty { tr("Peser %d g", grams) }, weigh = Weigh(label.ifEmpty { name }.take(40), grams))
+                    // Pesée sans texte : une étape à part (« Peser %d g »), même si l'étape d'avant cite ces
+                    // grammes, rien ne dit que c'est le même ingrédient. Seule exception : l'étape d'avant
+                    // pèse déjà cette quantité venue du site et ne la cite qu'une fois, c'est la même pesée
+                    // une deuxième fois (ignorée). Deux pesées sans texte de suite restent deux pesées.
+                    val previous = if (lost && k == 0) null else out.lastOrNull()
+                    // Même texte et même pesée que l'étape d'avant : la même étape deux fois.
+                    if (label.isNotEmpty() && previous != null && previous.machine == null && previous.text == label &&
+                        previous.weigh?.grams == grams
+                    ) continue
+                    if (label.isEmpty() && previous != null && previous.machine == null && previous.weigh?.grams == grams &&
+                        previous.weigh?.label?.isNotEmpty() == true && gramsCount(previous.text, grams) == 1
+                    ) continue
+                    // Sans texte, pas d'étiquette : l'écran affiche déjà « Peser %d g ».
+                    out += Step(label.ifEmpty { tr("Peser %d g", grams) }, weigh = Weigh(label.take(40), grams))
                     continue
                 }
                 val machine = machine(mode, st, ds.bool("reverse") ?: false, text.ifEmpty { name })
@@ -356,16 +382,26 @@ object McOnline {
                     out += Step(if (label.isEmpty()) note else "$label\n$note")
                     continue
                 }
-                val previous = out.lastOrNull()
+                val previous = if (lost && k == 0) null else out.lastOrNull()
                 if (label.isEmpty() && previous != null && previous.machine == null && previous.weigh == null && previous.text.isNotEmpty()) {
                     out[out.size - 1] = previous.copy(machine = machine, needsReview = true)
                 } else {
                     out += Step(label.ifEmpty { machine.summary }, machine, needsReview = true)
                 }
             }
+            lost = false
         }
         return out
     }
+
+    /** Noms que le site donne aux étapes sans texte (réglage seul, ou texte perdu). */
+    private val PLACEHOLDER_NAMES = setOf("mode", "step")
+
+    private val GRAMS = Regex("(?<![\\d.,])(\\d+(?:[ \u00a0\u202f]\\d{3})*)[ \u00a0\u202f]*g(?!\\p{L})")
+
+    /** Combien de fois le texte cite [grams] g (« 30 g », « 1 000 g » ; pas « 1,5 g »). */
+    internal fun gramsCount(text: String, grams: Int): Int =
+        GRAMS.findAll(text).count { m -> m.groupValues[1].filter { it.isDigit() }.toIntOrNull() == grams }
 
     private fun machine(mode: String, st: Map<String, Any?>, reverse: Boolean, text: String): StepMachine? {
         val seconds = (st.int("time") ?: 0).coerceAtLeast(0)

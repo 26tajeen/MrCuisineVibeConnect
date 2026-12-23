@@ -189,7 +189,7 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
         weighBox.setPadding(Ui.u(20), Ui.u(14), Ui.u(16), Ui.u(14))
         weighBox.isClickable = true
         weighBox.setOnClickListener {
-            val ing = recipe.steps.getOrNull(index)?.weigh?.label ?: recipe.steps.getOrNull(index)?.text?.take(30)
+            val ing = recipe.steps.getOrNull(index)?.weigh?.label?.takeIf { it.isNotBlank() } ?: recipe.steps.getOrNull(index)?.text?.take(30)
             a.push(ScaleScreen(a, forcedIngredient = ing))
         }
         val wRow = Ui.horizontal(c)
@@ -202,7 +202,7 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
             val curW = a.snapshot.weightG
             if (curW > 5) {
                 val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-                val ing = recipe.steps.getOrNull(index)?.weigh?.label ?: recipe.steps.getOrNull(index)?.text?.take(30)
+                val ing = recipe.steps.getOrNull(index)?.weigh?.label?.takeIf { it.isNotBlank() } ?: recipe.steps.getOrNull(index)?.text?.take(30)
                 ScaleScreen.recordHistory(ScaleScreen.WeightEntry(time, curW, ing))
             }
             a.machine.tare()
