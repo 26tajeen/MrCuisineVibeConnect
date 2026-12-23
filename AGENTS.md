@@ -23,9 +23,9 @@ either robot. On a Smart, an agent once prepared the Connect's files before the 
 | Label under the robot | Robot | Tablet | Follow | Toque APK |
 |---|---|---|---|---|
 | **SKMC 1200** (A1, B2, C3) | Monsieur Cuisine **Connect** | Android 6.0 | This guide, from *What you are doing* | `Toque-X.Y.Z.apk` |
-| **SKMC 1100 A1**, **SKMC 1200 D4**, **SKMC 1200 E5**, some **SKMC 1200 C3** | Monsieur Cuisine **Connect** | Android 6.0 | This guide, with the extra step `own-twrp` (board `spm188a`; on a C3 the backup decides, see *Which TWRP*) | `Toque-X.Y.Z.apk` |
+| **SKMC 1100 A1**, **SKMC 1200 D4**, **E5** and **F6**, some **SKMC 1200 B2** and **C3** | Monsieur Cuisine **Connect** | Android 6.0 | This guide, with the extra step `own-twrp` (board `spm188a`; on a B2, C3 or F6 the backup decides, see *Which TWRP*) | `Toque-X.Y.Z.apk` |
 | **SKMS 1200** (A1, MediaTek board) | Monsieur Cuisine **Smart** (in test) | Android 8.1 | *Monsieur Cuisine Smart (SKMS 1200)* below | `Toque-smart-X.Y.Z.apk` |
-| **SKMS 1200 C1** (Allwinner board, Android 10) | Monsieur Cuisine **Smart** | Android 10 | **Stop**: not supported yet; the Smart root guide does not apply (another board, its PC shows it as `VID_1F3A&PID_EFE8`). Point to [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59) | none |
+| **SKMS 1200 C1** (Allwinner R818 board, Android 10) | Monsieur Cuisine **Smart** (in test) | Android 10 | **Not this guide, nor the Smart A1's** (another board, its PC shows it as `VID_1F3A&PID_EFE8`): [docs/SMART-C1-ROOT.en.md](docs/SMART-C1-ROOT.en.md). It means opening the screen and shorting two pads on the board: explain that first, and leave the hardware steps to the person. Reports in [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59) | `Toque-smart-X.Y.Z.apk` |
 | anything else | unknown | | Stop. Ask the person to open an issue with a photo of the label | |
 
 - If ADB already works (a robot rooted earlier), check that the tablet agrees with the label:
@@ -157,9 +157,10 @@ rebuilt around its own kernel.
   for) or `-Twrp guide`. `-Twrp guide` is refused on an SKMC 1100 A1. Ask them to report the model
   and the project name in an issue.
 
-The label is not enough: every **SKMC 1200 D4** and **SKMC 1200 E5** (firmware v4.2a, installed end to end from
+The label is not enough: every **SKMC 1200 D4** and **SKMC 1200 E5** (firmware v4.1a and v4.2a, installed end to end from
 a Mac and from Linux, [#139](https://github.com/Wuki60/MrCuisineVibeConnect/issues/139)) and some **SKMC 1200 C3** (one made in 03/2020,
-[#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)) have the `spm188a` board too. The
+[#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)), at least one **SKMC 1200 B2** (made around 08/2019, kernel of January 2019,
+[#183](https://github.com/Wuki60/MrCuisineVibeConnect/issues/183)) and one **SKMC 1200 F6** ([#166](https://github.com/Wuki60/MrCuisineVibeConnect/issues/166)) have the `spm188a` board too. The
 script reads it from the backup and takes the same path as on an SKMC 1100 A1; tell the person which
 board it saw. On such a C3, one owner reports in #115 that the rest went through like on an SKMC 1100 A1.
 

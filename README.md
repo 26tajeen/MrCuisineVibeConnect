@@ -19,10 +19,10 @@ it going.
 
 | Robot | Label under the robot | Status | How to install |
 |---|---|---|---|
-| Monsieur Cuisine **Connect** | SKMC 1200 (A1, B2, C3, D4, E5) | Supported | [AI agent](AGENTS.md) or [install guide](docs/INSTALLATION.md), then `Toque-x.y.z.apk`. Every D4 and E5 and some C3 have the board of the SKMC 1100 A1 (`spm188a`): same extra step as the next line; the install script reads the board and says which one it sees ([#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)) |
+| Monsieur Cuisine **Connect** | SKMC 1200 (A1, B2, C3, D4, E5, F6) | Supported | [AI agent](AGENTS.md) or [install guide](docs/INSTALLATION.md), then `Toque-x.y.z.apk`. The label does not tell the board: every D4, E5 and F6 seen so far and some B2 and C3 have the one of the SKMC 1100 A1 (`spm188a`), with the same extra step as the next line; the install script reads the board and says which one it sees ([#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115), [#183](https://github.com/Wuki60/MrCuisineVibeConnect/issues/183)). F6: installed by one owner ([#166](https://github.com/Wuki60/MrCuisineVibeConnect/issues/166)) |
 | Monsieur Cuisine **Connect** | SKMC 1100 A1 | Supported | Same, with one more step, `own-twrp`: TWRP rebuilt around the robot's own kernel ([#10](https://github.com/Wuki60/MrCuisineVibeConnect/issues/10)) |
 | Monsieur Cuisine **Smart** | SKMS 1200 (A1, MediaTek board, Android 8.1) | **In test**: tested by Smart owners, reports in [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59) | [Smart guide](docs/SMART.en.md), then `Toque-smart-x.y.z.apk` |
-| Monsieur Cuisine **Smart** | SKMS 1200 C1 (Allwinner R818, Android 10) | **In test**: rooted and tested on a real C1 ([#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59)) | [Smart guide (C1 section)](docs/SMART.en.md), then `Toque-smart-x.y.z.apk` |
+| Monsieur Cuisine **Smart** | SKMS 1200 C1 (Allwinner R818, Android 10) | **In test**: rooted and tested on a real C1 ([#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59)) | [C1 guide](docs/SMART-C1-ROOT.en.md) (the robot's screen has to be opened), then `Toque-smart-x.y.z.apk` |
 
 Each [release](https://github.com/Wuki60/MrCuisineVibeConnect/releases/latest) has two APKs built from
 the same code: **`Toque-x.y.z.apk` for the Connect** and **`Toque-smart-x.y.z.apk` for the Smart**
@@ -126,7 +126,7 @@ two steps that need MediaTek download mode, and TWRP writes the rest.
 2. Get a **USB-A ↔ USB-A** cable; on a Mac with only USB-C ports, add a **USB-C → USB-A adapter**.
 3. From the repository folder, run the steps in order, each when the previous one says so:
    `bash tools/setup/toque-setup.sh prepare`, then `backup`, `flash-twrp` (on an SKMC 1100 A1,
-   SKMC 1200 D4 or E5, `own-twrp` first), `root`, `flash-root`, `android`, `install`, and optionally `wifi`.
+   SKMC 1200 D4, E5 or F6, `own-twrp` first), `root`, `flash-root`, `android`, `install`, and optionally `wifi`.
    `bash tools/setup/toque-setup.sh status` shows where you are.
 4. **Keep a copy of `~/Toque/backup/`** (USB stick or cloud): it is your way back.
 
@@ -239,7 +239,15 @@ distributions not tested yet.
   preheat can be skipped (*Skip preheat*) or turned off (*Settings › Cooking*). The Programs screen
   shows the programs you choose, in your order (▲ ▼, *Settings › Cooking › Programs*). Manual
   cooking's time, temperature and speed can also be typed on a **keypad** (tap the value), brought
-  within the screen's bounds.
+  within the screen's bounds. On the Connect, eight of the Smart's programs (blend, smoothie, eggs, sous vide,
+  slow cook, ferment, rice, kettle) can be added, 99 min at most: *Settings › Advanced › Emulate Smart
+  programs*, off by default.
+- **Kitchen timers**: up to three at once, each with an optional name, its time left and the time it was set to.
+- **AI assistant** (*Settings › AI assistant*, off by default): search by voice, and have a recipe created or
+  changed by OpenAI or Mistral when none fits, with your diets. You bring your own API key, kept encrypted on the
+  robot, and the provider bills you. The microphone only listens while the recording screen is open. An AI recipe
+  goes through the same safety rules as any other, never starts anything by itself, and each machine step asks for
+  a confirmation on the screen at every cooking.
 - **Offline**: everything works without a network (no more "server unreachable" at startup).
 - **Always the right time**: the time zone comes from the Internet connection and the time from
   the network (the robot has no clock battery). Right after power-on, the clock is set from the
@@ -251,7 +259,7 @@ distributions not tested yet.
   its name and time left, the first to end on top). The gesture that wakes the screen does nothing else.
   During a long program (a yogurt lasts 8 h), the screen can dim, then go black with the step and
   its time left; both are off by default, and a pause, the end, an alert, the lid or the scale light
-  it again. On the Connect, **deep sleep** (*Settings › Screen*) also cuts the motor base's power and the backlight while
+  it again (the scale once the weight has settled, not on a knock; *Wake on scale* turns that off). On the Connect, **deep sleep** (*Settings › Screen*) also cuts the motor base's power and the backlight while
   nothing runs (a kitchen timer still running holds it back, so that it stays on screen); nothing can start until the robot's screen is touched, not even from a phone. During standby, the knob ring keeps its light, dims it (five
   levels, never brighter than when on) or turns off. Its brightness when on can be set too, and, with
   the colour code switched off, its colour when on and during standby, among those its red, green and
@@ -290,6 +298,7 @@ if you block them. The phones (Toque Compagnon) only use the local network: port
 | Android's time server (NTP), then `connectivitycheck.gstatic.com` and `ip-api.com` over plain HTTP | The clock: the robot has no clock battery and starts in 2010; until the clock is right, HTTPS addresses are refused | Point Android to a time server you allow: `adb shell settings put global ntp_server <your router>`, then restart the robot |
 | Your Mealie server, if you set one | Mealie recipes | No Mealie recipes |
 | Your Tandoor server, if you set one | Tandoor recipes | No Tandoor recipes |
+| `api.openai.com`, `api.mistral.ai`, only with the AI assistant on and your own key | Voice search, AI recipes and their pictures | No AI assistant |
 
 ## Safety: what changes compared to the stock app
 
@@ -407,12 +416,14 @@ already stored for git).
   @meuca1 (Catalan), @Flav974 (Smart port: protocol, programs, captures), @Tidusneo24150 (Camybrith
   Cooking: Smart temperature ranges and recipe modes, review on a real Smart), @pierrearnou (accent
   colours, switches), @oscarsanchezdm (recipe language, light theme), @phanex (Ukrainian, search in
-  any alphabet, scale stability, weighing history, step buttons, knob in the recipe list, compact bar), @McSoda (robot tests and fixes, motor loop
+  any alphabet, scale stability, weighing history, step buttons, knob in the recipe list, compact bar, Smart programs on the Connect), @McSoda (robot tests and fixes, motor loop
   watchdog), @julienperrault and @flexbox (macOS install scripts, mtkclient serial fixes and TWRP
-  flasher; ADB over Wi-Fi by @julienperrault), @thomasbonr (steam preheat), @captn3m0du74 (bowl
+  flasher; ADB over Wi-Fi and safer saving of own recipes by @julienperrault), @thomasbonr (steam preheat, sync retry, wake on a settled weight), @captn3m0du74 (bowl
   temperature during the preheat), @Jhacarreiro (unattended recipe send, Portuguese translation), @dadoux63 (time steps, keypad),
-  @jer602160 (full-screen recipe photo), @djspoko (program order), @ltorrecilla (named themes), @pippo73 (Italian translation, Tandoor, motor loop shutdown),
-  @niklasbeinghaus (bowl from the phone, Mealie weighings in German and English), @spocky (ideas: end
+  @jer602160 (full-screen recipe photo, photo and notes from the phone), @djspoko (program order), @ltorrecilla (named themes), @pippo73 (Italian translation, Tandoor, motor loop shutdown),
+  @26tajeen (Smart C1: root guide, profile, command checks), @relecand (AI assistant, timer names, timers in
+  standby), @plfort (Smart and member recipes on the Connect), @grzesiczek1 (clean Lidl steps, Polish, Linux
+  install), @niklasbeinghaus (bowl from the phone, Mealie weighings in German and English), @spocky (ideas: end
   time, lid tare), and everyone who tested their robot and reported bugs.
 
 MIT License. This repository contains no Lidl recipes, images or code: each robot downloads the
