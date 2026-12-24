@@ -883,7 +883,6 @@ class AiAssistantTest {
         assertTrue(sent.contains("- Vegan:") && sent.contains("- Lactose intolerance:") && !sent.contains("Kosher"))
     }
 
-    /** Pendant qu'une recette s'écrit, l'écran compte le temps et dit à quoi s'attendre : une minute d'attente n'est pas une panne. */
     /** Une recette perso enregistrée, puis la proposition IA faite à partir d'elle, jusqu'à la question « nouvelle ou remplacer ». */
     private fun proposalForAnOwnRecipe(app: ScreenshotApp): Pair<Recipe, Recipe> {
         I18n.select("de")
@@ -953,6 +952,7 @@ class AiAssistantTest {
         assertEquals(own.id, (page as RecipeScreen).recipe.id)
     }
 
+    /** Pendant qu'une recette s'écrit, l'écran compte le temps et dit à quoi s'attendre : une minute d'attente n'est pas une panne. */
     @Test fun theRequestScreenCountsTheTimeWhileARecipeIsWritten() {
         val app = start()
         I18n.select("de")
