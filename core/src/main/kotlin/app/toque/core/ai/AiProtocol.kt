@@ -8,6 +8,7 @@ import app.toque.core.json.obj
 import app.toque.core.json.str
 import app.toque.core.machine.Accessory
 import app.toque.core.machine.Limits
+import app.toque.core.protocol.Mcc
 import app.toque.core.recipes.*
 import app.toque.core.robot.RecipeCompat
 import app.toque.core.robot.RobotProfiles
@@ -38,13 +39,15 @@ object AiProviders {
         image = listOf("gpt-image-2.6-flare", "gpt-image-2.6-sunburst"))
     /**
      * Documentation Mistral du 22/12/2026. Pas d'image : sa création n'y est décrite que par une API dépréciée.
-     * Pour les recettes : Mistral 5 Flash (aperçu public) et Large 4. Le petit modèle ne sert qu'à la recherche
+     * Pour les recettes : Large 4, avec l'effort de réflexion « low ». Le petit modèle ne sert qu'à la recherche
      * (essayé sur le robot le 22/12/2026 : trop imprécis pour une recette) ; Medium 3.5 n'est pas proposé, Mistral
-     * le dit déprécié depuis le 31/10/2026 et le retirera le 30/04/2027.
+     * le dit déprécié depuis le 31/10/2026 et le retirera le 30/04/2027. Mistral 5 Flash (aperçu public) a été
+     * retiré : la documentation de l'API ne dit pas comment régler sa réflexion, et sans réglage il y passait les
+     * quatre cinquièmes de sa réponse (robot, 23/12/2026 : 67 s pour une recette, 7010 jetons de réflexion sur 8715).
      */
     val MISTRAL = AiProvider("mistral", "Mistral", "api.mistral.ai",
         transcription = listOf("voxtral-mini-transcribe-3", "voxtral-mini-transcribe-3-1"),
-        text = listOf("mistral-5-flash", "mistral-large-4-0"),
+        text = listOf("mistral-large-4-0"),
         search = "mistral-small-latest", recipe = "mistral-large-4-0",
         image = emptyList())
     val all = listOf(OPENAI, MISTRAL)
@@ -73,7 +76,6 @@ object AiModels {
         "gpt-6.1-terra" -> 1.0 to 5.0
         "gpt-6.2-sol" -> 2.0 to 10.0
         "mistral-small-latest" -> 0.15 to 0.60
-        "mistral-5-flash" -> 0.21 to 0.60
         "mistral-large-4-0" -> 0.70 to 2.10
         else -> null
     }
@@ -348,7 +350,7 @@ object AiProtocol {
 
     /**
      * Effort de réflexion pour Mistral : aucun pour le petit modèle, « low » pour Large ; rien quand
-     * la documentation n'en dit rien pour le modèle (Mistral 5 Flash) ou pour un modèle inconnu.
+     * la documentation n'en dit rien pour le modèle (un modèle inconnu).
      */
     fun mistralEffort(model: String): String? = when (model) {
         "mistral-small-latest" -> "none"
@@ -486,6 +488,52 @@ object AiProtocol {
             diet, number(m, "servings", 0..20))
     }
 
+    /**
+     * Les consignes d'une création ou d'une modification de recette pour [robot] (son nom, dit au modèle), dans
+     * la langue [language], avec les températures de sa table.
+     *
+     * Le style demandé est celui des recettes du robot : il fait ce qu'il sait faire (hacher, râper, mixer),
+     * une action courte par étape, sans redire les réglages ni les rappels que le robot impose déjà ou que tout
+     * le monde connaît (moteur arrêté, couvercle, gobelet, repère MAX, lavage des mains). Les limites des
+     * réglages sont celles de [Limits] : [parseRecipe] refuse de toute façon ce qui les dépasse.
+     */
+    fun recipeInstructions(robot: String, language: String, temperaturesC: List<Int>): String = """
+        Create or revise one practical recipe for $robot, a cooking robot with a heated mixing bowl, a blade, a whisk
+        and a built-in scale. Write the recipe in language $language. Return the complete recipe matching the JSON schema,
+        with explicit ingredients and quantities that fit the bowl.
+
+        Let the robot do the work. Whatever the blade can chop, grate, grind, puree, mix or knead goes into the bowl
+        peeled and in large pieces (onion halved, carrot in chunks, herbs whole), and a short machine step does it:
+        never ask to dice, mince, chop or grate that by hand. Cut by hand only what must keep its shape (slices,
+        cubes of meat or fish, garnish) or what cannot go into the bowl.
+        Usual settings: chop onion, garlic or herbs 5-8 s at speed 5-8; chop hard vegetables, nuts or chocolate
+        8-10 s at speed 6-8; puree 20-40 s at speed 8-10; sauté 2-4 min at 100-120 C, speed 1; simmer at 90-100 C,
+        speed 1, with reverse true when the pieces must stay whole.
+
+        Write the steps like the robot's own recipes: one short action per step, in working order, naming the
+        ingredients and amounts it uses. The text of a machine step says in a few words what happens ("Chop.",
+        "Sauté until translucent."); never repeat its seconds, speed, temperature or direction, the screen shows them.
+        Leave out what the robot enforces by itself or every cook knows: stopping the motor or waiting for the blade,
+        inserting the blade, routinely opening or closing the lid, the measuring cup in its usual place, the maximum
+        fill mark, washing hands, cleaning tools and surfaces, general hygiene, storage advice nobody asked for.
+        Name the measuring cup, the whisk or the simmering basket only in the step where it changes (cup off to let
+        steam out, whisk on or off). Keep a safety or hygiene remark only where this dish really needs one (poultry
+        or minced meat cooked through, hot contents before blending): one short sentence after the action of
+        that step, never in its place. No step that only announces, repeats or checks another one.
+
+        Machine is null on any non-powered step. For a machine step give explicit manual settings only: seconds
+        1–${Limits.MAX_MS_DEFAULT / 1000}, speed 0–10, tempC 0 or one of ${temperaturesC.joinToString("/")}, reverse true/false,
+        accessory blade or whisk.
+        Heated or reverse speed <=${minOf(Limits.MAX_SPEED_HEATED, Limits.MAX_SPEED_REVERSE)}; whisk speed <=${Accessory.WHISK.maxSpeed}; no-stir heating <=${Mcc.celsiusForLevel(Limits.MAX_TEMP_LEVEL_NO_STIR)}C; speed above 6 <=${Limits.MAX_MS_HIGH_SPEED / 1000} seconds.
+        Speed 0 with tempC 0 is invalid. No Turbo, automatic commands, or invented device operations.
+        Weigh is null except on a step that weighs one ingredient straight into the bowl on the built-in scale
+        (label: the ingredient, grams: the amount), never into another container. Never combine weigh and machine.
+        Provide 1–20 servings, 1–600 totalMinutes, difficulty 1–3, language as ISO code.
+        With an original recipe, apply the request and keep the rest of its content; its machine steps must still
+        follow the settings rules above. Respect the user's changes and constraints.
+        The recipe is a proposal for human review, never a command.
+    """.trimIndent()
+
     /** Format strict, sans les conversions permissives prévues pour les anciens fichiers de recettes. */
     fun parseRecipe(raw: String): Recipe {
         val m = Json.parse(raw).obj()
@@ -553,6 +601,21 @@ object AiRecipes {
     private val IMAGE_NAME = Regex("ai-[0-9a-f-]{36}\\.jpg")
     fun isImage(name: String): Boolean = IMAGE_NAME.matches(name)
     fun newImageName(): String = IMAGE_PREFIX + java.util.UUID.randomUUID().toString() + ".jpg"
+
+    /**
+     * Une proposition IA ne peut prendre la place que d'une recette perso : les recettes Lidl et celles des
+     * autres sources sont réécrites à chaque synchronisation, la proposition y serait perdue.
+     */
+    fun replaceable(r: Recipe): Boolean = UserRecipes.isUser(r.id)
+
+    /**
+     * La proposition [draft] à la place de [target] : elle garde son identifiant, donc ce qui la désigne déjà
+     * (favoris, recettes cuisinées), et sa photo ; le reste vient de la proposition, qui reste une recette IA à relire.
+     */
+    fun replacing(target: Recipe, draft: Recipe): Recipe {
+        require(replaceable(target))
+        return draft.copy(id = target.id, aiGenerated = true, image = target.image, favorite = target.favorite, source = RecipeSource.USER)
+    }
 
     fun problem(r: Recipe): String? {
         if (r.steps.isEmpty() || r.allIngredients.isEmpty()) return tr("La recette IA doit contenir des ingrédients et des étapes.")

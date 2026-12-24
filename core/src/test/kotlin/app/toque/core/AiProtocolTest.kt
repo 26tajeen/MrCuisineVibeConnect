@@ -159,12 +159,15 @@ class AiProtocolTest {
         // Une recherche avec réflexion garde de la marge ; un modèle inconnu ne reçoit aucun effort.
         assertEquals(AiProtocol.SEARCH_REASONING_TOKENS.toLong(), body("mistral-large-4-0", false, true)["max_tokens"])
         assertFalse(body("modele-inconnu", false, true).containsKey("reasoning_effort"))
-        // Pour les recettes : Mistral 5 Flash et Large 4. Le petit modèle reste celui de la recherche, sans y être proposé.
-        assertEquals(listOf("mistral-5-flash", "mistral-large-4-0"), AiProviders.MISTRAL.text)
+        // Pour les recettes : Large 4 seul, avec l'effort « low ». Le petit modèle reste celui de la recherche, sans y être proposé.
+        assertEquals(listOf("mistral-large-4-0"), AiProviders.MISTRAL.text)
+        assertEquals("mistral-large-4-0", AiProviders.MISTRAL.recipe)
         assertEquals("mistral-small-latest", AiProviders.MISTRAL.search)
-        assertEquals(listOf(null, "low"), AiProviders.MISTRAL.text.map { AiProtocol.mistralEffort(it) })
+        assertEquals(listOf("low"), AiProviders.MISTRAL.text.map { AiProtocol.mistralEffort(it) })
         assertEquals("none", AiProtocol.mistralEffort(AiProviders.MISTRAL.search))
-        assertEquals(0.00222, AiModels.recipeCost("mistral-5-flash")!!, 0.0000001)
+        // Mistral 5 Flash, retiré du choix : ni effort connu, ni tarif.
+        assertEquals(null, AiProtocol.mistralEffort("mistral-5-flash"))
+        assertEquals(null, AiModels.recipeCost("mistral-5-flash"))
 
         // La même demande sans effort de réflexion : le champ n'est pas envoyé, le reste est identique.
         val plain = Json.parse(AiProtocol.mistralChatRequest("mistral-small-latest", "consignes", "demande", false, true, withEffort = false)) as Map<*, *>
@@ -426,5 +429,49 @@ class AiProtocolTest {
         assertEquals("Was kann ich mit 1.5 kg Kürbis kochen?", AiProtocol.transcript("""{"text":"Was kann ich mit 1.5 kg Kürbis kochen?"}"""))
         assertEquals("Schnell, bitte!", AiProtocol.spoken("Schnell, bitte!"))
         assertTrue(runCatching { AiProtocol.transcript("""{"text":"..."}""") }.isFailure)
+    }
+
+    /** Les consignes d'une recette : le robot fait le travail, les étapes sont courtes, les limites sont celles de la sécurité. */
+    @Test fun theRecipeInstructionsLetTheRobotChopAndKeepTheStepsShort() {
+        val temps = listOf(37, 45, 100, 120, 130)
+        val text = AiProtocol.recipeInstructions("Monsieur Cuisine Connect", "de", temps).replace(Regex("\\s+"), " ")
+        assertTrue(text.startsWith("Create or revise one practical recipe for Monsieur Cuisine Connect,"))
+        assertTrue(text.contains("Write the recipe in language de."))
+        // Le robot hache : plus de découpe à la main de ce que la lame sait faire.
+        assertTrue(text.contains("never ask to dice, mince, chop or grate that by hand"))
+        // Les rappels de routine sont nommés pour être laissés de côté, plus demandés.
+        assertTrue(text.contains("Leave out what the robot enforces by itself or every cook knows"))
+        assertTrue(text.contains("stopping the motor or waiting for the blade"))
+        assertFalse(text.contains("food hygiene, safe fill levels"))
+        // Les réglages s'affichent : le texte d'une étape ne les redit pas.
+        assertTrue(text.contains("never repeat its seconds, speed, temperature or direction"))
+        // Une pesée se fait dans le bol, sur la balance du robot.
+        assertTrue(text.contains("straight into the bowl on the built-in scale"))
+        // Les limites dites au modèle sont celles de la sécurité.
+        assertTrue(text.contains("seconds 1–${Limits.MAX_MS_DEFAULT / 1000}, speed 0–10, tempC 0 or one of 37/45/100/120/130, reverse true/false"))
+        assertTrue(text.contains("Heated or reverse speed <=${Limits.MAX_SPEED_HEATED}; whisk speed <=4; no-stir heating <=120C; " +
+            "speed above 6 <=${Limits.MAX_MS_HIGH_SPEED / 1000} seconds."))
+        assertTrue(text.contains("Speed 0 with tempC 0 is invalid. No Turbo, automatic commands, or invented device operations."))
+        assertTrue(text.contains("Never combine weigh and machine."))
+        assertTrue(text.endsWith("The recipe is a proposal for human review, never a command."))
+    }
+
+    /** Une proposition ne remplace qu'une recette perso, dont elle garde l'identifiant, la photo et le favori. */
+    @Test fun aProposalOnlyReplacesAnOwnRecipe() {
+        val draft = AiProtocol.parseRecipe(good)
+        val own = draft.copy(id = "perso-soupe-abc123", title = "Soupe d'avant", aiGenerated = false, image = "photo.jpg", favorite = true)
+        assertTrue(AiRecipes.replaceable(own))
+        val r = AiRecipes.replacing(own, draft)
+        assertEquals(own.id, r.id)
+        assertEquals("photo.jpg", r.image)
+        assertTrue(r.favorite)
+        assertTrue(r.aiAssisted)
+        assertEquals(draft.title, r.title)
+        assertEquals(draft.steps, r.steps)
+        assertNull(AiRecipes.problem(r))
+        // Une recette Lidl est réécrite à chaque synchronisation : jamais remplacée.
+        val lidl = draft.copy(id = "web-12345", aiGenerated = false)
+        assertFalse(AiRecipes.replaceable(lidl))
+        assertTrue(runCatching { AiRecipes.replacing(lidl, draft) }.isFailure)
     }
 }

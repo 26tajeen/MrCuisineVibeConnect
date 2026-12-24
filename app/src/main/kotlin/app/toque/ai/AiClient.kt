@@ -35,6 +35,13 @@ internal object AiClient {
     private const val IMAGE_BYTES = 12 * 1024 * 1024
     /** Largeur gardée sur le robot : celle de son écran. */
     private const val IMAGE_WIDTH = 1024
+    /**
+     * Attente d'une recette : le modèle réfléchit puis écrit tout d'un bloc, sans rien envoyer avant la fin.
+     * Une recette a mis 67 s sur le robot (23/12/2026), tout près des 90 s des autres demandes : trois minutes,
+     * dites à l'écran pendant l'attente.
+     */
+    const val RECIPE_WAIT_MS = 180_000
+    private const val SHORT_WAIT_MS = 90_000
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "ToqueAI").apply { isDaemon = true } }
     /** Une image prend jusqu'à deux minutes : son propre fil, pour ne pas retenir une recherche vocale. */
     private val imageWorker = Executors.newSingleThreadExecutor {
@@ -157,19 +164,8 @@ internal object AiClient {
     fun recipe(c: Context, request: String, original: Recipe?, done: (Result<Recipe>) -> Unit) = run(c, { it.textProvider }, { task, ctx, s, pr, key ->
         val profile = RobotProfiles.active
         val lang = if (s.language == "auto") I18n.code else s.language
-        val instructions = """
-            Create or revise one practical recipe for ${profile.displayName}. Write the recipe in language $lang.
-            Return the complete recipe matching the JSON schema. Include explicit ingredients and quantities,
-            clear cooking instructions, food hygiene, safe fill levels, lid and accessory changes with the motor stopped.
-            Separate manual actions, weighing and powered steps. Machine is null on any non-powered step.
-            For a machine step give explicit manual settings only: seconds 1–5940, speed 0–10, tempC 0 or
-            one of ${profile.capabilities.temperaturesC.joinToString("/")}, reverse true/false, accessory blade or whisk.
-            Heated or reverse speed <=3; whisk speed <=4; no-stir heating <=120C; speed above 6 <=900 seconds.
-            Speed 0 with tempC 0 is invalid. No Turbo, automatic commands, or invented device operations.
-            Weigh is null except optional separate gram-weighing steps. Never combine weigh and machine.
-            Provide 1–20 servings, 1–600 totalMinutes, difficulty 1–3, language as ISO code.
-            Respect the user's changes and constraints. The recipe is a proposal for human review, never a command.
-        """.trimIndent().let { base -> AiDiets.instructions(s.diets).let { diets -> if (diets.isEmpty()) base else base + "\n" + diets } }
+        val instructions = AiProtocol.recipeInstructions(profile.displayName, lang, profile.capabilities.temperaturesC)
+            .let { base -> AiDiets.instructions(s.diets).let { diets -> if (diets.isEmpty()) base else base + "\n" + diets } }
         val input = Json.write(mapOf("request" to request.take(2000), "original" to original?.let { AiRecipes.forRevision(it) }))
         require(input.length <= 64000)
         AiProtocol.parseRecipe(respond(task, ctx, pr, key, s.textModel, instructions, input, recipe = true))
@@ -247,7 +243,8 @@ internal object AiClient {
                 val body = AiProtocol.mistralChatRequest(model, instructions, input, recipe, strict, effort).toByteArray(Charsets.UTF_8)
                 try {
                     val started = android.os.SystemClock.elapsedRealtime()
-                    val raw = request(task, c, pr, key, "chat/completions", "application/json", body.size) { it.write(body) }
+                    val raw = request(task, c, pr, key, "chat/completions", "application/json", body.size,
+                        readTimeout = if (recipe) RECIPE_WAIT_MS else SHORT_WAIT_MS) { it.write(body) }
                     if (n > 0) note(c, "${pr.id} chat/completions : $model accepté " +
                         (if (strict) "avec schéma imposé" else "en JSON libre") + (if (effort) "" else ", sans reasoning_effort"))
                     took(c, pr, "chat/completions", model, started, raw)
@@ -260,14 +257,15 @@ internal object AiClient {
         }
         val body = AiProtocol.responseRequest(model, instructions, input, recipe).toByteArray(Charsets.UTF_8)
         val started = android.os.SystemClock.elapsedRealtime()
-        val raw = request(task, c, pr, key, "responses", "application/json", body.size) { it.write(body) }
+        val raw = request(task, c, pr, key, "responses", "application/json", body.size,
+            readTimeout = if (recipe) RECIPE_WAIT_MS else SHORT_WAIT_MS) { it.write(body) }
         took(c, pr, "responses", model, started, raw)
         return AiProtocol.responseText(raw)
     }
 
     /** [discard] : seul le code de la réponse compte, son corps n'est pas lu. */
     private fun request(task: Task, c: Context, pr: AiProvider, key: String, path: String, type: String, length: Int,
-                        maxBytes: Int = 256 * 1024, readTimeout: Int = 90_000, method: String = "POST",
+                        maxBytes: Int = 256 * 1024, readTimeout: Int = SHORT_WAIT_MS, method: String = "POST",
                         discard: Boolean = false, write: (OutputStream) -> Unit = {}): String {
         check(!task.cancelled)
         val conn = URL("https://${pr.host}/v1/$path").openConnection() as HttpsURLConnection

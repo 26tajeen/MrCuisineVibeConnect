@@ -185,10 +185,10 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe, private var requestedSer
             val change = Ui.horizontal(c)
             if (ai.speechReady) change.addView(Ui.button(c, tr("Modifier par la voix"), Ui.Style.GHOST, Icon.Kind.MIC, height = 52, textSize = 17f, padH = 12) {
                 val original = shown
-                a.push(VoiceSearchScreen(a, tr("Modifier par la voix"), tr("Dites ce qu'il faut changer dans la recette.")) { text -> a.replace(AiRequestScreen(a, text, original = original)) })
+                a.push(VoiceSearchScreen(a, tr("Modifier par la voix"), tr("Dites ce qu'il faut changer dans la recette.")) { text -> a.replace(AiRequestScreen(a, text, original = original, target = aiTarget())) })
             }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { rightMargin = Ui.u(8) })
             change.addView(Ui.button(c, tr("Modifier par le texte"), Ui.Style.GHOST, Icon.Kind.EDIT, height = 52, textSize = 17f, padH = 12) {
-                a.push(AiRequestScreen(a, "", original = shown))
+                a.push(AiRequestScreen(a, "", original = shown, target = aiTarget()))
             }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
             card.addView(change, Ui.lp(t = 8))
         }
@@ -772,6 +772,9 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe, private var requestedSer
             a.app.recipes.get(recipe.id)?.let { AiImages.generate(a, it) }
         }
     }
+
+    /** La recette enregistrée que la proposition IA pourra remplacer : une recette perso seulement. */
+    private fun aiTarget(): Recipe? = a.app.recipes.get(recipe.id)?.takeIf { AiRecipes.replaceable(it) }
 
     private fun cook() {
         if (recipe.aiAssisted) {
