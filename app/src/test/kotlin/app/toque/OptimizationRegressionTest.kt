@@ -1,5 +1,6 @@
 package app.toque
 
+import android.app.Application
 import android.view.View
 import android.widget.ImageView
 import app.toque.core.recipes.Recipe
@@ -83,7 +84,9 @@ class OptimizationRegressionTest {
         assertNull(view.drawable)
     }
 
+    // Application vide : celle de Toque ouvre aussi la base, et le SQLite des essais n'attend pas son tour (« database is locked »).
     @Test
+    @Config(application = Application::class)
     fun recipeRepoCacheEvictsOnUpsertWithoutRebuildAndOnDelete() {
         val ctx = RuntimeEnvironment.getApplication()
         val repo = RecipeRepo(ctx)
@@ -101,5 +104,6 @@ class OptimizationRegressionTest {
         // Suppression sans rebuild : le cache ne doit plus renvoyer V2.
         repo.removeAllExcept(emptySet(), rebuild = false)
         assertNull(repo.get("web-cache-test"))
+        repo.close()
     }
 }
