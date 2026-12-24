@@ -216,8 +216,9 @@ object McOnline {
                 }
             }
             if (!e.member) {
-                if (e.translationId > 0) byTranslation.putIfAbsent(e.translationId, merged.size)
-                if (title.isNotEmpty()) byTitle.putIfAbsent(title, merged.size)
+                // getOrPut, not putIfAbsent: HashMap.putIfAbsent does not exist on Android 6 (API 23).
+                if (e.translationId > 0) byTranslation.getOrPut(e.translationId) { merged.size }
+                if (title.isNotEmpty()) byTitle.getOrPut(title) { merged.size }
             }
             merged += if (supplement) e.copy(smartSupplement = true) else e
         }
