@@ -210,6 +210,32 @@ class RootSerialTransport(
         fun forSmartR818(device: String = SMART_R818_DEVICE, vendorPackage: String? = SMART_VENDOR) = RootSerialTransport(
             device, SMART_BAUD, vendorPackage, listOf(SMART_FACTORY_APP), SmartCodec(sendConstantTemperature = true),
         )
+
+        /**
+         * Attend la fin du pont, le temps qu'il émette ses 3 trames STOP espacées de 200 ms (~650 ms), même si le fil est
+         * interrompu, puis le coupe de force s'il tourne encore : c'est ce qui débloque une écriture coincée.
+         */
+        internal fun endBridge(p: Process, maxMs: Long = 900) {
+            val deadline = System.nanoTime() + maxMs * 1_000_000
+            var interrupted = false
+            while (running(p) && System.nanoTime() < deadline) {
+                try {
+                    Thread.sleep(50)
+                } catch (_: InterruptedException) {
+                    interrupted = true
+                }
+            }
+            if (running(p)) p.destroy()
+            if (interrupted) Thread.currentThread().interrupt()
+        }
+
+        /** `Process.isAlive` n'existe pas sur Android 6 (Connect) : NoSuchMethodError. `exitValue`, si. */
+        private fun running(p: Process): Boolean = try {
+            p.exitValue()
+            false
+        } catch (_: IllegalThreadStateException) {
+            true
+        }
     }
 
     override val name: String get() = tr("Base moteur (%s)", device)
@@ -280,20 +306,6 @@ class RootSerialTransport(
             p.outputStream.close()
         } catch (_: IOException) {
         }
-        // Laisse le temps au pont d'émettre ses 3 trames STOP espacées de 200 ms (~650 ms) même en cas d'interruption.
-        val deadline = System.nanoTime() + 900_000_000L
-        var interrupted = false
-        try {
-            while (p.isAlive && System.nanoTime() < deadline) {
-                try {
-                    Thread.sleep(50)
-                } catch (_: InterruptedException) {
-                    interrupted = true
-                }
-            }
-        } finally {
-            if (p.isAlive) p.destroy()
-            if (interrupted) Thread.currentThread().interrupt()
-        }
+        endBridge(p)
     }
 }
