@@ -5,9 +5,9 @@
 > `boot.img`. Keep a verified backup of your stock partitions before writing anything, never accept
 > Lidl OTA updates after rooting, and proceed at your own risk.
 
-This guide documents a complete, repeatable, non-destructive root path verified end-to-end on a
-**SilverCrest Monsieur Cuisine Smart SKMS 1200 C1** (`QUAD-CORE R818 SW0801K` / `peony`, Android 10
-`CVTE_V2.6.5_20230613_SW0801K`, base firmware `3090`, stock app `com.tecpal.device.mc30` v2.22.0.1,
+This guide documents a complete, repeatable, non-destructive root path verified end-to-end on
+**SilverCrest Monsieur Cuisine Smart SKMS 1200 C1** units (`QUAD-CORE R818 SW0801K` / `peony`,
+Android 10 `CVTE_V2.6.5_20230613_SW0801K` and `CVTE_V2.7.6_20230613_SW0801K`, base firmware `3090`,
 `SELinux Enforcing`) running **Toque** natively.
 
 `/system` and `/vendor` are never modified — all C1 Android 10 compatibility fixes live in a small
@@ -16,9 +16,11 @@ Magisk overlay module, and the stock app remains intact and reversible.
 **Credits:** This path builds directly on the Allwinner A133/R818 FEL U-Boot & `fastboot-usb.py`
 work by [GlassworksHQ/glassworks](https://github.com/GlassworksHQ/glassworks), the C1 unlock and
 boot-patching scripts by [M0P (`c1-root-files`)](https://github.com/M0P/camybrith-cooking/tree/c1-root-files/docs/c1-root),
-and the C1 hardware / `forceboot` / `awbms_config` / `librx_serial_port_jni.so` discoveries shared
+the C1 hardware / `forceboot` / `awbms_config` / `librx_serial_port_jni.so` discoveries shared
 in [Tidusneo/camybrith-cooking#1](https://github.com/Tidusneo/camybrith-cooking/issues/1) by
-`topes1`, `M0P`, `jonasniesner`, and `HagiaHaya`.
+`topes1`, `M0P`, `jonasniesner`, and `HagiaHaya`, and the `V2.7.6` / Linux host / Magisk v31.1
+field notes reported in [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59) by
+`sebastianipe`.
 
 ---
 
@@ -127,6 +129,13 @@ sunxi-fel reset64 0x4a000000
 Within ~2 seconds, the cooker re-enumerates as a standard Android fastboot device (`fastboot devices`
 lists it). Nothing on eMMC has been touched yet.
 
+> **Linux / AMD xHCI USB-C port gotcha:** Full-speed FEL (`12 Mbps`) can work on a direct laptop
+> port while high-speed Glassworks fastboot (`480 Mbps`) fails with
+> `device descriptor read/64, error -71`. Routing the cable through a plain **USB 2.0 hub** (or
+> dock) resolves it. If a full 32 MiB `fastboot flash boot` later stalls mid-transfer over a hub,
+> flash the image in **2 MiB slices** via `pyusb` (`download:00200000` + `oem run:mmc write`) and
+> verify with a SHA-256 readback.
+
 ---
 
 ## 4. Take a full verified backup of stock partitions
@@ -207,7 +216,9 @@ Android Recovery, and **the standard `fastboot` CLI hangs on it** (due to USB da
    ```
    *(If you instead see `FAIL ability is 0`, you skipped Step 0's **OEM unlocking** toggle in Android
    Developer options — reboot to Android, restore `misc.img` if needed, enable OEM unlocking, and
-   retry.)*
+   retry. On Linux, if `stock-oem-unlock.py` hits `Errno 5` during its initial `getvar` probes,
+   skip the pre-unlock `getvar` calls and send `set_configuration(1)` → `oem unlock` directly with
+   64-byte status reads.)*
 4. Unlocking wipes userdata. Re-enter FEL + Glassworks U-Boot (Steps 2–3) and **restore your stock
    `misc.img`** so the unit boots normally:
    ```bash
@@ -241,6 +252,10 @@ Key C1-specific requirements (verified on Android 10 `SELinux Enforcing`):
        mkdir /data/adb/magisk 0755 root root
        copy ${MAGISKTMP}/magisk-busybox /data/adb/magisk/busybox
        chmod 0755 /data/adb/magisk/busybox
+       mkdir /data/misc/adb 02750 system shell
+       copy ${MAGISKTMP}/toque_adb_keys /data/misc/adb/adb_keys
+       chown system shell /data/misc/adb/adb_keys
+       chmod 0640 /data/misc/adb/adb_keys
 
    service toque_adb /system/bin/sh ${MAGISKTMP}/toque_adb.sh
        user root
@@ -259,10 +274,19 @@ Key C1-specific requirements (verified on Android 10 `SELinux Enforcing`):
    `~/.android/adbkey.pub`) to `/data/misc/adb/adb_keys` (`chown system:shell`, `chmod 0640`,
    `restorecon`) and grants Magisk `su` policy to `adb shell` (UID `2000`):
    ```sh
+   # Note: adbkey.pub normally has no trailing newline; keep `|| [ -n "$k" ]` or POSIX `read`
+   # skips the key and Wi-Fi ADB comes up `unauthorized`.
+   while IFS= read -r k || [ -n "$k" ]; do
+       [ -n "$k" ] || continue
+       grep -qxF "$k" "$ADB_KEYS" 2>/dev/null || echo "$k" >> "$ADB_KEYS"
+   done < "$KEYS"
+   ```
+   ```sh
    magisk --sqlite "REPLACE INTO policies (uid,policy,until,logging,notification) VALUES(2000,2,0,1,0)"
    ```
 
-Run `M0P`'s `patch-boot.sh` (adjusted for the `seclabel u:r:magisk:s0` and `PREINITDEVICE=""` above):
+Run `M0P`'s `patch-boot.sh` (adjusted for the `seclabel u:r:magisk:s0`, `PREINITDEVICE=""`, and the
+`read -r k || [ -n "$k" ]` fix above):
 
 ```bash
 MAGISK_APK=/path/to/Magisk-v31.1.apk ./patch-boot.sh backup-c1/boot.img backup-c1/toque-boot.img
@@ -275,9 +299,15 @@ fastboot flash boot backup-c1/toque-boot.img
 fastboot reboot
 ```
 
-Reassemble the cooker, plug it into mains power, complete the brief post-wipe Wi-Fi setup (connect
-to Wi-Fi — **decline/skip any Lidl system update prompt**!), note the cooker's IP from your router or
-Android Wi-Fi settings, and connect:
+Reassemble the cooker, plug it into mains power, and complete the brief post-wipe Wi-Fi setup.
+
+> **Important OTA warning (`V2.7.6` and newer):** As soon as Wi-Fi connects during first-boot
+> setup on `V2.7.6`, the cooker can start downloading and installing a Lidl OTA **automatically
+> with no option to decline**. Before connecting the cooker to Wi-Fi, **block internet access for
+> the cooker in your router** (keeping local LAN/WLAN open so Wi-Fi ADB works) until you complete
+> Step 7.1 (`pm disable-user --user 0 com.discovery.systemupdate`).
+
+Note the cooker's IP from your router or Android Wi-Fi settings, and connect:
 
 ```bash
 adb connect <COOKER_IP>:5555
@@ -311,7 +341,86 @@ EOF
 chmod 0755 /data/adb/service.d/99-adb-wifi.sh'
 ```
 
-### 7.3 Create the non-destructive `toque_c1_compat` Magisk module
+### 7.3 Optional: self-healing Wi-Fi watchdog (`/data/adb/service.d/98-wifi-watchdog.sh`)
+The C1's `aicwf_sdio` (AIC8800) Wi-Fi driver can occasionally stall in 802.11 association without
+reconnecting on its own. This lightweight Magisk `service.d` watchdog respects intentional Wi-Fi
+off (`wifi_on=0`) and cycles `svc wifi` only after two consecutive failed default-gateway checks:
+
+```bash
+adb shell su -c 'mkdir -p /data/adb/service.d && cat > /data/adb/service.d/98-wifi-watchdog.sh << "EOF"
+#!/system/bin/sh
+PIDFILE=/data/local/tmp/wifi-watchdog.pid
+LOGFILE=/data/local/tmp/wifi-watchdog.log
+
+if [ -f "$PIDFILE" ]; then
+    OLD=$(cat "$PIDFILE" 2>/dev/null)
+    [ -n "$OLD" ] && [ -d "/proc/$OLD" ] && exit 0
+fi
+
+(
+    echo $$ > "$PIDFILE"
+    sleep 20
+    settings put global wifi_sleep_policy 2 2>/dev/null || true
+    dumpsys deviceidle whitelist +app.toque >/dev/null 2>&1 || true
+
+    FAILS=0
+    BACKOFF=45
+
+    log() {
+        echo "$(date "+%Y-%m-%d %H:%M:%S") $1" >> "$LOGFILE"
+        tail -n 100 "$LOGFILE" > "$LOGFILE.tmp" 2>/dev/null && mv "$LOGFILE.tmp" "$LOGFILE"
+    }
+
+    log "watchdog started (pid=$$)"
+    while true; do
+        sleep "$BACKOFF"
+        W_ON=$(settings get global wifi_on 2>/dev/null | tr -d "\r\n ")
+        if [ "$W_ON" = "0" ]; then
+            FAILS=0; BACKOFF=45; continue
+        fi
+
+        GW=$(ip route 2>/dev/null | awk "/^default/ {print \$3; exit}")
+        HAS_IP=$(ip -4 addr show wlan0 2>/dev/null | grep -c "inet ")
+
+        if [ "$HAS_IP" -ge 1 ] && [ -n "$GW" ] && ping -c 1 -W 3 "$GW" >/dev/null 2>&1; then
+            [ "$FAILS" -gt 0 ] && log "recovered (gw=$GW)"
+            FAILS=0; BACKOFF=45
+        else
+            FAILS=$((FAILS + 1))
+            if [ "$FAILS" -ge 2 ]; then
+                log "wifi stalled (has_ip=$HAS_IP gw=$GW fails=$FAILS) -> bouncing svc wifi"
+                svc wifi disable >/dev/null 2>&1
+                sleep 3
+                svc wifi enable >/dev/null 2>&1
+                sleep 20
+                [ "$BACKOFF" -lt 240 ] && BACKOFF=$((BACKOFF + 45))
+            fi
+        fi
+    done
+) </dev/null >/dev/null 2>&1 &
+EOF
+chmod 0755 /data/adb/service.d/98-wifi-watchdog.sh'
+```
+
+### 7.4 Ensure Magisk v31.1 environment is complete (`/data/adb/magisk/`)
+With an offline-patched boot image (without launching the Magisk app once), `magiskd` on Magisk
+v31.1 may log `Magisk environment incomplete, abort` and skip mounting modules if `/data/adb/magisk/`
+only contains `busybox`. Populate `/data/adb/magisk/` from your `Magisk-v31.1.apk` before rebooting:
+
+```bash
+TMP=$(mktemp -d)
+unzip -oq Magisk-v31.1.apk 'assets/*' 'lib/armeabi-v7a/*' -d "$TMP"
+adb shell su -c "mkdir -p /data/adb/magisk"
+adb push "$TMP/assets/." /data/local/tmp/magisk_env/
+for f in "$TMP"/lib/armeabi-v7a/lib*.so; do
+  name=$(basename "$f"); name=${name#lib}; name=${name%.so}
+  adb push "$f" "/data/local/tmp/magisk_env/$name"
+done
+adb shell su -c 'cp -r /data/local/tmp/magisk_env/. /data/adb/magisk/ && chmod 0755 /data/adb/magisk/magisk* /data/adb/magisk/busybox /data/adb/magisk/boot_patch.sh 2>/dev/null; rm -rf /data/local/tmp/magisk_env'
+rm -rf "$TMP"
+```
+
+### 7.5 Create the non-destructive `toque_c1_compat` Magisk module
 Two Allwinner / CVTE Android 10 quirks must be overlayed via Magisk (without touching `/system` or
 `/vendor`):
 
@@ -342,7 +451,7 @@ if not re.search(rb"(?m)^app\.toque\r?$", raw):
 open("patched_awbms_config", "wb").write(raw)
 PY
 
-# 3. Verify prologue & patch serialConfigVminVtime at 0x1014 (V2.6.5_20230613_SW0801K)
+# 3. Verify prologue & patch serialConfigVminVtime at 0x1014 (verified on both V2.6.5 and V2.7.6)
 #    IMPORTANT: verify the symbol offset with `readelf -s` / `objdump` if your firmware differs!
 python3 - <<'PY'
 b = bytearray(open("stock_librx_serial_port_jni.so", "rb").read())
