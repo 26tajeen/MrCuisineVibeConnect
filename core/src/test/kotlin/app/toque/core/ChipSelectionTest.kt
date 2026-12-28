@@ -166,8 +166,9 @@ class ChipSelectionTest {
     }
 
     @Test fun sortLabels() {
-        assertEquals(listOf("A à Z", "Les mieux notées", "Les plus rapides"), RecipeSort.values().map { it.label(false) })
+        assertEquals(listOf("A à Z", "Par auteur", "Les mieux notées", "Les plus rapides"), RecipeSort.values().map { it.label(false) })
         assertEquals("Pertinence", RecipeSort.TITLE.label(true))
+        assertEquals("Par auteur", RecipeSort.AUTHOR.label(true))
         assertEquals("Les mieux notées", RecipeSort.RATING.label(true))
         I18n.select("fr")
     }

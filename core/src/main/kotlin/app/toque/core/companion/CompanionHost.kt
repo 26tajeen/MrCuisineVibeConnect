@@ -404,7 +404,7 @@ object CatalogSearch {
         val from = query.offset.coerceIn(0, list.size)
         val items = list.subList(from, minOf(list.size, from + query.limit.coerceAtLeast(0))).map { e ->
             RecipeSummary(e.id, e.title, e.category, e.totalMinutes, e.favorite, e.source == app.toque.core.recipes.RecipeSource.USER,
-                e.image.isNotBlank(), e.machineSteps, e.rating)
+                e.image.isNotBlank(), e.machineSteps, e.rating, e.author)
         }
         val filters = if (query.offset == 0) RecipeChip.list(index, chip).map { CatalogChipWire.of(it) } else null
         return CatalogPageWire(list.size, from, items, filters)

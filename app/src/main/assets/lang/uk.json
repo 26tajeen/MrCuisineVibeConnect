@@ -1260,7 +1260,7 @@
   "Sans œufs": "Без яєць",
   "Toucher pour créer une image": "Торкніться, щоб створити зображення",
   "Végan": "Веганське",
-  "Végétarien": "Вегетаріанське",
+  "Végétarien": "Вегетаріанські",
   "Dites ce que vous aimeriez cuisiner.": "Скажіть, що ви хочете приготувати.",
   "Dites ce qu'il faut changer dans la recette.": "Скажіть, що змінити в рецепті.",
   "Envoyer": "Надіслати",
@@ -1335,5 +1335,9 @@
   "Pas cette fois": "Не цього разу",
   "Demander à chaque fois": "Питати щоразу",
   "Toujours": "Завжди",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Під час збереження рецепта ШІ його назву та інгредієнти можна надіслати до %s, щоб створити зображення страви. Кожне зображення оплачується з вашого ключа API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Під час збереження рецепта ШІ його назву та інгредієнти можна надіслати до %s, щоб створити зображення страви. Кожне зображення оплачується з вашого ключа API.",
+  "Collections / Auteurs": "Колекції / Джерела",
+  "Origines": "Джерела",
+  "Toutes les sources": "Усі джерела",
+  "Par auteur": "За автором"
 }

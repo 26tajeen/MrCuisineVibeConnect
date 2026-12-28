@@ -1260,7 +1260,7 @@
   "Sans œufs": "Sense ous",
   "Toucher pour créer une image": "Toca per crear una imatge",
   "Végan": "Vegana",
-  "Végétarien": "Vegetariana",
+  "Végétarien": "Vegetarià",
   "Dites ce que vous aimeriez cuisiner.": "Digues què t’agradaria cuinar.",
   "Dites ce qu'il faut changer dans la recette.": "Digues què cal canviar a la recepta.",
   "Envoyer": "Envia",
@@ -1335,5 +1335,9 @@
   "Pas cette fois": "Aquesta vegada no",
   "Demander à chaque fois": "Pregunta cada vegada",
   "Toujours": "Sempre",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API.",
+  "Collections / Auteurs": "Col·leccions / Fonts",
+  "Origines": "Orígens",
+  "Toutes les sources": "Totes les fonts",
+  "Par auteur": "Per autor"
 }

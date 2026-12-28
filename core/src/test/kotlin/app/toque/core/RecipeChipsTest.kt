@@ -63,6 +63,7 @@ class RecipeChipsTest {
         RecipeChip.Kind.MEALIE -> robotBefore(q, RecipeFilter(source = RecipeSource.MEALIE), "")
         RecipeChip.Kind.TANDOOR -> robotBefore(q, RecipeFilter(source = RecipeSource.TANDOOR), "")
         RecipeChip.Kind.QUICK -> robotBefore(q, RecipeFilter(maxMinutes = 30), "")
+        RecipeChip.Kind.VEGETARIAN -> robotBefore(q, RecipeFilter(vegetarianOnly = true), "")
         RecipeChip.Kind.CATEGORY -> robotBefore(q, RecipeFilter(category = chip.category), "")
     }
 

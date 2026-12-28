@@ -172,6 +172,8 @@ data class RecipeFilter(
     val favoritesOnly: Boolean = false,
     val source: RecipeSource? = null,
     val maxMinutes: Int = 0,
+    val author: String = "",
+    val vegetarianOnly: Boolean = false,
 )
 
 /**
@@ -185,16 +187,16 @@ class IndexedRecipe(val entry: SearchIndex.Entry, val head: String, val body: St
 object SearchWords {
     /**
      * Change quand le découpage des mots change : les mots enregistrés sont alors recalculés.
-     * 2 : lettres de tout alphabet, mots vides allemands, anglais, espagnols, polonais et ukrainiens.
+     * 3 : ajoute l'auteur dans les fiches et dans l'index de recherche.
      */
-    const val VERSION = 2
+    const val VERSION = 3
 
     fun entry(r: Recipe): SearchIndex.Entry =
         SearchIndex.Entry(r.id, r.title, r.category, r.tags, r.favorite, r.source, r.totalMinutes, r.image,
-            r.machineSteps, TextNorm.normalize(r.title), r.rating, r.ratingCount, r.language)
+            r.machineSteps, TextNorm.normalize(r.title), r.rating, r.ratingCount, r.language, r.author)
 
     fun of(r: Recipe): IndexedRecipe {
-        // terme -> poids le plus fort (titre > catégorie/étiquettes > ingrédients > étapes)
+        // terme -> poids le plus fort (titre > catégorie/étiquettes/auteur > ingrédients > étapes)
         val w = LinkedHashMap<String, Int>()
         fun add(text: String, weight: Int) {
             for (t in TextNorm.tokens(text)) {
@@ -204,6 +206,7 @@ object SearchWords {
         }
         add(r.title, SearchIndex.W_TITLE)
         add(r.category, SearchIndex.W_TAG)
+        if (r.author.isNotBlank()) add(r.author, SearchIndex.W_TAG)
         for (t in r.tags) add(t, SearchIndex.W_TAG)
         for (g in r.ingredients) for (i in g.items) add(i.name, SearchIndex.W_INGREDIENT)
         for (s in r.steps) add(s.text, SearchIndex.W_STEP)
@@ -276,9 +279,23 @@ class SearchIndex private constructor(parts: Parts) {
         val ratingCount: Int = 0,
         /** Recette dans une autre langue que celle de l'interface (« de-DE ») ; vide sinon. */
         val language: String = "",
+        /** Auteur ou collection (vide si absent de la recette). */
+        val author: String = "",
     ) {
         /** Modifiable sur place : une étoile touchée ne reconstruit pas l'index. */
         @Volatile var favorite: Boolean = favorite
+
+        val isVegetarian: Boolean
+            get() {
+                fun hit(s: String): Boolean {
+                    val l = s.lowercase()
+                    return "vegetarian" in l || "végétarien" in l || "vegetarisch" in l ||
+                        "vegetariano" in l || "vegetariana" in l || "wegetaria" in l ||
+                        "вегетаріан" in l || "vegan" in l || "végan" in l || "vegano" in l ||
+                        "wegań" in l || "веган" in l
+                }
+                return hit(category) || tags.any { hit(it) }
+            }
     }
 
     data class Hit(val entry: Entry, val score: Double, val matched: Int)
@@ -414,6 +431,22 @@ class SearchIndex private constructor(parts: Parts) {
         entries.map { it.category }.filter { it.isNotBlank() }.distinct().sortedBy { TextNorm.normalize(it) }
     }
 
+    /** Auteurs / collections présents, du plus fourni au moins fourni (avec le nombre de recettes). */
+    val authors: List<Pair<String, Int>> by lazy { authorsIn("") }
+
+    /** Auteurs / collections filtrés dans [category] (ou tout le catalogue si vide). */
+    fun authorsIn(category: String): List<Pair<String, Int>> {
+        val counts = LinkedHashMap<String, Int>()
+        val cat = category.trim()
+        for (e in entries) {
+            if (cat.isNotEmpty() && !e.category.equals(cat, ignoreCase = true)) continue
+            val a = e.author.trim()
+            if (a.isNotEmpty()) counts[a] = (counts[a] ?: 0) + 1
+        }
+        return counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key.lowercase() })
+            .map { it.key to it.value }
+    }
+
     private fun prefixMatches(token: String): List<String> {
         var lo = java.util.Arrays.binarySearch(vocabulary, token)
         if (lo < 0) lo = -lo - 1
@@ -457,6 +490,8 @@ class SearchIndex private constructor(parts: Parts) {
         if (f.category.isNotEmpty() && e.category != f.category) return false
         if (f.favoritesOnly && !e.favorite) return false
         if (f.source != null && e.source != f.source) return false
+        if (f.author.isNotEmpty() && !e.author.equals(f.author, ignoreCase = true)) return false
+        if (f.vegetarianOnly && !e.isVegetarian) return false
         if (f.maxMinutes > 0 && (e.totalMinutes <= 0 || e.totalMinutes > f.maxMinutes)) return false
         return true
     }

@@ -8,11 +8,12 @@ import app.toque.core.i18n.tr
  * de date de publication fiable (seulement la date de dernière modification de la fiche).
  */
 enum class RecipeSort(val key: String) {
-    TITLE("title"), RATING("rating"), DURATION("duration");
+    TITLE("title"), AUTHOR("author"), RATING("rating"), DURATION("duration");
 
     /** Texte du choix ; [searching] : un texte est tapé, l'ordre habituel est alors la pertinence. */
     fun label(searching: Boolean): String = when (this) {
         TITLE -> if (searching) tr("Pertinence") else tr("A à Z")
+        AUTHOR -> tr("Par auteur")
         RATING -> tr("Les mieux notées")
         DURATION -> tr("Les plus rapides")
     }
@@ -43,9 +44,21 @@ enum class RecipeSort(val key: String) {
             }
         }
 
+        /** Par auteur : auteur A à Z (sans auteur à la fin), puis par titre. */
+        val byAuthor: Comparator<SearchIndex.Hit> = Comparator { x, y ->
+            val a = x.entry.author.trim()
+            val b = y.entry.author.trim()
+            when {
+                a.isNotEmpty() != b.isNotEmpty() -> if (a.isNotEmpty()) -1 else 1
+                a.isNotEmpty() && !a.equals(b, ignoreCase = true) -> TextNorm.normalize(a).compareTo(TextNorm.normalize(b))
+                else -> x.entry.normTitle.compareTo(y.entry.normTitle)
+            }
+        }
+
         /** [hits] dans l'ordre [sort] ([TITLE] : tels quels). */
         fun apply(hits: List<SearchIndex.Hit>, sort: RecipeSort): List<SearchIndex.Hit> = when (sort) {
             TITLE -> hits
+            AUTHOR -> hits.sortedWith(byAuthor)
             RATING -> hits.sortedWith(byRating)
             DURATION -> hits.sortedWith(byDuration)
         }
@@ -73,6 +86,8 @@ data class ChipSelection(
     val tandoor: Boolean = false,
     val lidlCommunity: Boolean = false,
     val official: Boolean = false,
+    val vegetarian: Boolean = false,
+    val author: String = "",
 ) {
     /** Aucun filtre ni vue : « Toutes ». */
     val isAll: Boolean get() = usage == null && !hasFilters
@@ -87,13 +102,20 @@ data class ChipSelection(
         else -> null
     }
 
-    val hasFilters: Boolean get() = category.isNotEmpty() || quick || favorites || origin != null
+    val hasFilters: Boolean get() = category.isNotEmpty() || quick || favorites || vegetarian || origin != null || author.isNotEmpty()
 
-    /** Changer de source conserve la catégorie, les favoris et la durée. */
+    /** Changer de source conserve la catégorie, les favoris, végétarien et la durée. */
     fun withOrigin(chip: RecipeChip?) = copy(
         user = chip == RecipeChip.USER, community = chip == RecipeChip.COMMUNITY,
         lidlCommunity = chip == RecipeChip.LIDL_COMMUNITY, official = chip == RecipeChip.IMPORTED,
         mealie = chip == RecipeChip.MEALIE, tandoor = chip == RecipeChip.TANDOOR,
+        author = "",
+    )
+
+    /** Filtrer par auteur/collection efface l'origine grossière mais garde le reste. */
+    fun withAuthor(name: String) = copy(
+        user = false, community = false, lidlCommunity = false, official = false, mealie = false, tandoor = false,
+        author = name,
     )
 
     val byUsage: Boolean get() = usage != null
@@ -106,6 +128,7 @@ data class ChipSelection(
         RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.IMPORTED,
         RecipeChip.Kind.LIDL_COMMUNITY, RecipeChip.Kind.MEALIE, RecipeChip.Kind.TANDOOR -> origin == chip
         RecipeChip.Kind.QUICK -> quick
+        RecipeChip.Kind.VEGETARIAN -> vegetarian
         RecipeChip.Kind.CATEGORY -> category.isNotEmpty() && category == chip.category
     }
 
@@ -123,6 +146,7 @@ data class ChipSelection(
             RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.IMPORTED,
             RecipeChip.Kind.LIDL_COMMUNITY, RecipeChip.Kind.MEALIE, RecipeChip.Kind.TANDOOR -> filters.withOrigin(if (filters.origin == chip) null else chip)
             RecipeChip.Kind.QUICK -> filters.copy(quick = !filters.quick)
+            RecipeChip.Kind.VEGETARIAN -> filters.copy(vegetarian = !filters.vegetarian)
             RecipeChip.Kind.CATEGORY -> filters.copy(category = if (filters.category == chip.category) "" else chip.category)
         }
     }
@@ -133,6 +157,8 @@ data class ChipSelection(
         favoritesOnly = favorites,
         source = origin?.filter?.source,
         maxMinutes = if (quick) RecipeChip.QUICK_MINUTES else 0,
+        author = author,
+        vegetarianOnly = vegetarian,
     )
 
     /** Les pastilles à montrer (celles de [RecipeChip.list]), la pastille d'origine allumée gardée. */

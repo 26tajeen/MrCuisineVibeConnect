@@ -14,7 +14,7 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
         MEALIE("mealie"),
         /** Recipes of a Tandoor server (added last: its rank moves no key). */
         TANDOOR("tandoor"),
-        IMPORTED("imported"), LIDL_COMMUNITY("lidl_community");
+        IMPORTED("imported"), LIDL_COMMUNITY("lidl_community"), VEGETARIAN("vegetarian");
 
         companion object {
             fun of(key: String): Kind? = values().firstOrNull { it.key == key }
@@ -37,6 +37,7 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
         Kind.MEALIE -> "Mealie"
         Kind.TANDOOR -> "Tandoor"
         Kind.QUICK -> tr("30 min max")
+        Kind.VEGETARIAN -> tr("Végétarien")
         Kind.CATEGORY -> category
     }
 
@@ -53,6 +54,7 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
         Kind.MEALIE -> RecipeFilter(source = RecipeSource.MEALIE)
         Kind.TANDOOR -> RecipeFilter(source = RecipeSource.TANDOOR)
         Kind.QUICK -> RecipeFilter(maxMinutes = QUICK_MINUTES)
+        Kind.VEGETARIAN -> RecipeFilter(vegetarianOnly = true)
         Kind.CATEGORY -> RecipeFilter(category = category)
         else -> RecipeFilter()
     }
@@ -69,6 +71,7 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
         val MEALIE = RecipeChip(Kind.MEALIE)
         val TANDOOR = RecipeChip(Kind.TANDOOR)
         val QUICK = RecipeChip(Kind.QUICK)
+        val VEGETARIAN = RecipeChip(Kind.VEGETARIAN)
         fun category(name: String) = RecipeChip(Kind.CATEGORY, name)
 
         /** Les pastilles toujours là (et les seules d'un robot qui ne donne pas sa liste). */
@@ -91,6 +94,7 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
             if (selected?.kind == Kind.IMPORTED || (members && index.entries.any { it.source == RecipeSource.IMPORTED })) out += IMPORTED
             if (selected?.kind == Kind.MEALIE || index.entries.any { it.source == RecipeSource.MEALIE }) out += MEALIE
             if (selected?.kind == Kind.TANDOOR || index.entries.any { it.source == RecipeSource.TANDOOR }) out += TANDOOR
+            if (selected?.kind == Kind.VEGETARIAN || index.entries.any { it.isVegetarian }) out += VEGETARIAN
             out += QUICK
             for (cat in index.categories.take(MAX_CATEGORIES)) out += category(cat)
             return out
