@@ -85,9 +85,15 @@ object Portions {
         return glyphs(roundCount(q * f, pieces = unit.isBlank()), comma)
     }
 
-    /** Toutes les quantités pesées ou mesurées d'un texte d'étape, multipliées par [f]. */
-    fun scaleText(text: String, f: Double, language: String = ""): String =
-        AMOUNT.replace(text) { m ->
+    /**
+     * Toutes les quantités d'un texte d'étape, multipliées par [f] :
+     * - poids et volumes métriques (« 500 g », « 1,5 l », « ½ l ») ;
+     * - mesures culinaires sans ambiguïté (« 2 tbsp », « ½ tsp », « 2 c. à s. », « 1 cup », « 2 EL ») ;
+     * - ingrédients comptés reconnus dans [ingredients] (« 4 eggs », « 2 large eggs », « 2 gousses d'ail »),
+     *   avec le même arrondi que la liste d'ingrédients.
+     */
+    fun scaleText(text: String, f: Double, language: String = "", ingredients: List<Ingredient> = emptyList()): String {
+        val afterMetric = AMOUNT.replace(text) { m ->
             val n = QuantityLinks.parse(m.groupValues[1]) ?: return@replace m.value
             val u = METRIC[m.groupValues[2].lowercase()] ?: return@replace m.value
             val comma = separator(m.groupValues[1], language)
@@ -98,10 +104,321 @@ object Portions {
             } else decimal(scaled, comma)
             number + m.value.substring(m.groupValues[1].length)
         }
+        val afterCulinary = scaleCulinaryText(afterMetric, f, language)
+        return if (ingredients.isEmpty()) afterCulinary else scaleCountedText(afterCulinary, f, language, ingredients)
+    }
+
+    /** Le nombre écrit [written] d'une mesure comptée, multiplié par [f] avec le même arrondi que [scaleQty]. */
+    private fun scaleCountNum(written: String, pieces: Boolean, f: Double, language: String): String {
+        val n = QuantityLinks.parse(written)?.takeIf { it > 0 } ?: return written
+        return glyphs(roundCount(n * f, pieces = pieces), separator(written, language))
+    }
+
+    private fun scaleCulinaryText(text: String, f: Double, language: String): String {
+        fun replaceMatch(m: MatchResult): String {
+            val qtyStr = m.groupValues[1]
+            val gap = m.groupValues[2]
+            val unit = m.groupValues[3]
+            val fromVal = QuantityLinks.parse(qtyStr) ?: return m.value
+            val scaled = scaleCountNum(qtyStr, false, f, language)
+            val toVal = QuantityLinks.parse(scaled) ?: fromVal
+            val agreedUnit = agreePhrase(unit, fromVal, toVal, language)
+            return scaled + gap + agreedUnit
+        }
+        val step1 = CULINARY_CI.replace(text, ::replaceMatch)
+        return CULINARY_CS.replace(step1, ::replaceMatch)
+    }
+
+    /**
+     * Met à l'échelle les ingrédients comptés écrits dans une étape (« Add 4 eggs », « 2 large eggs »,
+     * « 2 cloves of garlic », « 2 gousses d'ail ») lorsqu'ils correspondent à un ingrédient compté
+     * de la liste, sans toucher aux durées, températures, dimensions ni réglages machine.
+     */
+    private fun scaleCountedText(text: String, f: Double, language: String, ingredients: List<Ingredient>): String {
+        val pl = text.any { it in POLISH_CHARS } || ingredients.any { it.name.any { c -> c in POLISH_CHARS } }
+        data class CountedIng(val nouns: Set<String>, val unitForms: Set<String>, val maxQty: Double, val pieces: Boolean)
+        val raw = ArrayList<CountedIng>()
+        for (item in ingredients) {
+            val i = QuantityLinks.split(item)
+            if (i.qty.isBlank() || !isCount(i.unit)) continue
+            val uNorm = i.unit.trim()
+            if (uNorm.isNotEmpty() && isCulinaryUnit(uNorm)) continue
+            val q = QuantityLinks.parse(i.qty) ?: continue
+            if (q <= 0.0) continue
+            val kw = StepIngredients.keywords(i.name)
+            val nouns = HashSet<String>()
+            StepIngredients.head(i.name, pl)?.let { addWordForms(it, nouns, pl) }
+            // En anglais/allemand le nom principal est souvent le dernier mot (« large free-range eggs », « red onions »).
+            kw.lastOrNull { it.length >= 3 && !isContainerWord(it) }?.let { addWordForms(it, nouns, pl) }
+            if (nouns.isEmpty()) continue
+            val unitForms = HashSet<String>()
+            if (uNorm.isNotEmpty()) {
+                for (w in QuantityLinks.norm(uNorm).split(' ')) if (w.length >= 2) addWordForms(w, unitForms, pl)
+            }
+            for (w in kw) if (isContainerWord(w)) addWordForms(w, unitForms, pl)
+            raw += CountedIng(nouns, unitForms, q, pieces = uNorm.isEmpty())
+        }
+        if (raw.isEmpty()) return text
+
+        // Regroupe les quantités d'un même ingrédient réparti dans plusieurs groupes (ex. 2 œufs + 2 œufs = 4).
+        val merged = raw.map { entry ->
+            val total = raw.filter { other -> other.nouns.any { it in entry.nouns } }.sumOf { it.maxQty }
+            entry.copy(maxQty = total)
+        }
+
+        val out = StringBuilder(text.length + 16)
+        var cursor = 0
+        for (m in COUNT_CANDIDATE.findAll(text)) {
+            if (m.range.first < cursor) continue
+            val qtyStr = m.groupValues[1]
+            val qtyVal = QuantityLinks.parse(qtyStr) ?: continue
+            if (qtyVal <= 0.0) continue
+
+            // Ignore un nombre précédé de « step », « speed », « vitesse », « n° », etc.
+            if (precededByNonIngredient(text, m.range.first)) continue
+
+            // Scanne jusqu'à 4 mots après le nombre (en s'arrêtant à la ponctuation ou à une conjonction).
+            val tailStart = m.range.last + 1
+            if (tailStart >= text.length || !text[tailStart].isWhitespace()) continue
+            val tokens = scanFollowingTokens(text, tailStart, maxWords = 4)
+            if (tokens.isEmpty()) continue
+            val firstNorm = QuantityLinks.norm(tokens[0].raw)
+            if (firstNorm.isEmpty() || firstNorm in NON_INGREDIENT_UNITS || isCulinaryUnit(tokens[0].raw) ||
+                METRIC.containsKey(firstNorm) || tokens[0].raw.startsWith("°")) continue
+
+            // Cherche un ingrédient compté correspondant dans les 4 mots suivants.
+            var matched: CountedIng? = null
+            var nounTokenIdx = -1
+            var unitTokenIdx = -1
+            var prepBeforeNoun = false
+            for (ing in merged) {
+                if (qtyVal > ing.maxQty * 1.02) continue
+                // Cas 1 : mot d'unité/contenant en position 0 (« 2 cloves of garlic », « 2 gousses d'ail »).
+                val firstForms = wordForms(firstNorm, pl)
+                if (ing.unitForms.isNotEmpty() && firstForms.any { it in ing.unitForms }) {
+                    val hasNoun = tokens.drop(1).any { t -> wordForms(QuantityLinks.norm(t.raw), pl).any { it in ing.nouns } }
+                    if (hasNoun || tokens.size == 1) {
+                        matched = ing
+                        unitTokenIdx = 0
+                        break
+                    }
+                }
+                // Cas 2 : nom principal dans les mots suivants (« 4 eggs », « 2 large free-range eggs », « 2 of the eggs »).
+                var sawPrep = false
+                for (ti in tokens.indices) {
+                    val norm = QuantityLinks.norm(tokens[ti].raw)
+                    if (norm in PREP_STOP) {
+                        if (ti == 0 && norm in PARTITIVE_PREP) sawPrep = true
+                        continue
+                    }
+                    if (wordForms(norm, pl).any { it in ing.nouns }) {
+                        matched = ing
+                        nounTokenIdx = ti
+                        prepBeforeNoun = sawPrep
+                        break
+                    }
+                }
+                if (matched != null) break
+            }
+            if (matched == null) continue
+
+            val scaled = scaleCountNum(qtyStr, matched.pieces, f, language)
+            val toVal = QuantityLinks.parse(scaled) ?: qtyVal
+
+            // Accorde le mot d'unité (ex. « cloves » → « clove ») ou le nom principal (ex. « eggs » → « egg »).
+            val targetIdx = if (unitTokenIdx >= 0) unitTokenIdx else if (!prepBeforeNoun) nounTokenIdx else -1
+            if (targetIdx >= 0) {
+                val tok = tokens[targetIdx]
+                val agreed = agreeWord(tok.raw, qtyVal, toVal, language)
+                out.append(text, cursor, m.range.first)
+                out.append(scaled)
+                out.append(text, m.range.last + 1, tok.start)
+                out.append(agreed)
+                cursor = tok.end
+            } else {
+                out.append(text, cursor, m.range.first)
+                out.append(scaled)
+                cursor = m.range.last + 1
+            }
+        }
+        if (cursor == 0) return text
+        out.append(text, cursor, text.length)
+        return out.toString()
+    }
+
+    private data class WordToken(val raw: String, val start: Int, val end: Int)
+
+    private fun scanFollowingTokens(text: String, from: Int, maxWords: Int): List<WordToken> {
+        val out = ArrayList<WordToken>(maxWords)
+        var i = from
+        val n = text.length
+        while (i < n && out.size < maxWords) {
+            while (i < n && text[i].isWhitespace()) i++
+            if (i >= n) break
+            val ch = text[i]
+            if (ch in ",.;:!?()[]{}/") break
+            val start = i
+            while (i < n && !text[i].isWhitespace() && text[i] !in ",.;:!?()[]{}/") i++
+            val raw = text.substring(start, i)
+            val norm = QuantityLinks.norm(raw)
+            if (out.isNotEmpty() && norm in CLAUSE_BREAK) break
+            // Gère les élisions françaises après un contenant (« 2 gousses d'ail » → « ail »).
+            val apos = raw.indexOfFirst { it == '\'' || it == '’' }
+            if (out.isNotEmpty() && apos in 1 until raw.length - 1 && raw.substring(0, apos).lowercase() == "d") {
+                out += WordToken(raw.substring(apos + 1), start + apos + 1, i)
+            } else {
+                out += WordToken(raw, start, i)
+            }
+        }
+        return out
+    }
+
+    private fun precededByNonIngredient(text: String, start: Int): Boolean {
+        var i = start - 1
+        while (i >= 0 && text[i].isWhitespace()) i--
+        if (i < 0) return false
+        if (text[i] == '#' || text[i] == '°') return true
+        val end = i + 1
+        while (i >= 0 && (text[i].isLetter() || text[i] == '.' || text[i] == '°')) i--
+        val prev = QuantityLinks.norm(text.substring(i + 1, end))
+        return prev in NON_INGREDIENT_PREFIX
+    }
+
+    private fun wordForms(w: String, pl: Boolean): Set<String> = HashSet<String>(6).also { addWordForms(w, it, pl) }
+
+    private fun addWordForms(w: String, out: MutableSet<String>, pl: Boolean) {
+        if (w.isEmpty()) return
+        out += w
+        if (w.length > 3) {
+            if (w.endsWith("ies")) out += w.dropLast(3) + "y"
+            if (w.endsWith("ves")) { out += w.dropLast(3) + "f"; out += w.dropLast(3) + "fe" }
+            if (w.endsWith("es")) out += w.dropLast(2)
+            if (w.endsWith("s") || w.endsWith("x") || w.endsWith("n")) out += w.dropLast(1)
+            if (w.endsWith("en")) out += w.dropLast(2)
+        }
+        if (pl && w.length >= 5 && w.last() in "aeiyuo") out += w.dropLast(1)
+    }
+
+    private fun isContainerWord(w: String): Boolean {
+        if (w in COUNT_CONTAINERS) return true
+        if (w.length > 3 && (w.endsWith("s") || w.endsWith("x")) && w.dropLast(1) in COUNT_CONTAINERS) return true
+        if (w.length > 4 && w.endsWith("es") && w.dropLast(2) in COUNT_CONTAINERS) return true
+        return false
+    }
+
+    private fun isCulinaryUnit(u: String): Boolean {
+        val t = u.trim()
+        return CULINARY_UNIT_CI.matches(t) || t == "EL" || t == "TL"
+    }
+
+    private fun agreePhrase(phrase: String, from: Double, to: Double, language: String): String {
+        val lang = (language.ifBlank { I18n.code }).lowercase()
+        if (lang.startsWith("fr")) return agree(phrase, from, to, language)
+        if (lang.startsWith("en")) {
+            val sp = phrase.indexOf(' ')
+            return if (sp < 0) agreeWordEn(phrase, from, to) else agreeWordEn(phrase.substring(0, sp), from, to) + phrase.substring(sp)
+        }
+        return phrase
+    }
+
+    private fun agreeWord(word: String, from: Double, to: Double, language: String): String {
+        val lang = (language.ifBlank { I18n.code }).lowercase()
+        if (lang.startsWith("fr")) return agree(word, from, to, language)
+        if (lang.startsWith("en")) return agreeWordEn(word, from, to)
+        return word
+    }
+
+    private fun agreeWordEn(word: String, from: Double, to: Double): String {
+        if (word.isEmpty() || !word.all { it.isLetter() }) return word
+        val l = word.lowercase()
+        if (l in EN_INVARIABLE) return word
+        val plural = when {
+            from <= 1.0 && to > 1.0 -> true
+            from > 1.0 && to <= 1.0 -> false
+            else -> return word
+        }
+        return if (plural) {
+            when {
+                l.endsWith("s") || l.endsWith("x") || l.endsWith("z") || l.endsWith("ch") || l.endsWith("sh") ->
+                    if (l.endsWith("s")) word else word + "es"
+                l in EN_OES -> word + "es"
+                l.endsWith("y") && l.length > 2 && l[l.length - 2] !in "aeiou" -> word.dropLast(1) + "ies"
+                l == "leaf" -> word.dropLast(1) + "ves"
+                l == "loaf" -> word.dropLast(1) + "ves"
+                l == "half" -> word.dropLast(1) + "ves"
+                else -> word + "s"
+            }
+        } else {
+            when {
+                l == "leaves" -> word.dropLast(3) + "f"
+                l == "loaves" -> word.dropLast(3) + "f"
+                l == "halves" -> word.dropLast(3) + "f"
+                l.endsWith("ies") && l.length > 4 -> word.dropLast(3) + "y"
+                l.endsWith("oes") && l.dropLast(2) in EN_OES -> word.dropLast(2)
+                l.endsWith("ches") || l.endsWith("shes") || l.endsWith("xes") || l.endsWith("zes") -> word.dropLast(2)
+                l.endsWith("s") && !l.endsWith("ss") && l.length > 2 -> word.dropLast(1)
+                else -> word
+            }
+        }
+    }
 
     private val THOUSANDS = Regex("\\d[ \\u00A0\\u202F]\\d{3}")
-    /** « 500 g », « 1,5 l », « 1 000 g » ; pas « 24 cm », « 2 gousses » ni « 3 l'oignon ». */
-    private val AMOUNT = Regex("(\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+|\\d+(?:[.,]\\d+)?)\\s?(kg|mg|ml|cl|dl|g|l)(?![\\p{L}'’])", RegexOption.IGNORE_CASE)
+    private const val NUMBER = "\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+|\\d+(?:[.,]\\d+)?"
+    private const val FRAC = "\\d+\\s*[½¼¾⅓⅔]|\\d+\\s*/\\s*\\d+|[½¼¾⅓⅔]"
+    private const val QTY_PAT = "$FRAC|$NUMBER"
+    /** « 500 g », « 1,5 l », « 1 000 g », « ½ l » ; pas « 24 cm », « 2 gousses » ni « 3 l'oignon ». */
+    private val AMOUNT = Regex(
+        "(?<![\\p{L}\\d.,/½¼¾⅓⅔])($QTY_PAT)\\s?(kg|mg|ml|cl|dl|g|l)(?![\\p{L}'’])",
+        RegexOption.IGNORE_CASE,
+    )
+    private const val CULINARY_MOD = "(?:(?:big|small|large|heaped|heaping|level|generous|rounded|scant|flat|grosse?s?|petite?s?|große?n?|kleine?n?|gehäufte?n?|gestrichene?n?)\\s+)?"
+    private const val CULINARY_UNITS_PAT =
+        "tablespoons?|teaspoons?|tbsps?|tsps?|fl\\.?\\s*oz\\.?|ounces?|oz\\.?|pounds?|lbs?\\.?|cups?|pinches?|dashes?|" +
+            "cuillères?\\s+à\\s+(?:soupe|café)|c\\.\\s?à\\s?[sc]\\.|c\\.[sc]\\.|pincées?|" +
+            "esslöffel|teelöffel|prisen?|" +
+            "cucharaditas?|cucharadas?|pizcas?|culleradetes?|cullerades?|" +
+            "cucchiaini?|cucchiaio|cucchiai|pizzichi?|pizzico|" +
+            "łyżeczk[ai]|łyżeczek|łyżk[ai]|łyżek|szczypt[ay]?"
+    private val CULINARY_UNIT_CI = Regex("^(?:$CULINARY_UNITS_PAT)$", RegexOption.IGNORE_CASE)
+    private val CULINARY_CI = Regex(
+        "(?<![\\p{L}\\d.,/½¼¾⅓⅔])($QTY_PAT)(\\s*$CULINARY_MOD)($CULINARY_UNITS_PAT)(?![\\p{L}'’])",
+        RegexOption.IGNORE_CASE,
+    )
+    /** Abréviations allemandes sensibles à la casse (« EL », « TL ») pour ne jamais toucher à l'article espagnol « el ». */
+    private val CULINARY_CS = Regex(
+        "(?<![\\p{L}\\d.,/½¼¾⅓⅔])($QTY_PAT)(\\s+$CULINARY_MOD)(EL|TL)(?![\\p{L}'’])",
+    )
+    private val COUNT_CANDIDATE = Regex(
+        "(?<![\\p{L}\\d.,/½¼¾⅓⅔])($QTY_PAT)(?![\\p{L}\\d.,/½¼¾⅓⅔])",
+    )
+    private const val POLISH_CHARS = "ąćęłńśźżĄĆĘŁŃŚŹŻ"
+    private val NON_INGREDIENT_UNITS = setOf(
+        "min", "mins", "minute", "minutes", "sec", "secs", "second", "seconds", "seconde", "secondes",
+        "s", "h", "hr", "hrs", "hour", "hours", "heure", "heures", "std", "stunde", "stunden",
+        "cm", "mm", "m", "in", "inch", "inches", "deg", "degree", "degrees", "c", "f", "fl",
+        "cuillere", "cuilleres", "cuilleree", "cuillerees",
+        "percent", "time", "times", "fois", "mal", "x", "speed", "vitesse", "stufe", "step", "etape",
+        "portion", "portions", "serving", "servings", "person", "persons", "people", "pers", "personne", "personnes",
+        "piece", "pieces", "morceau", "morceaux", "half", "halves", "quarter", "quarters", "part", "parts", "batch", "batches",
+    )
+    private val NON_INGREDIENT_PREFIX = setOf(
+        "step", "etape", "speed", "vitesse", "stufe", "level", "niveau", "no", "n", "number", "numero",
+        "setting", "mode", "program", "programme", "stage",
+    )
+    private val CLAUSE_BREAK = setOf(
+        "and", "or", "then", "into", "onto", "with", "without", "for", "from", "until", "in", "on", "at", "to",
+        "et", "ou", "puis", "dans", "sur", "avec", "sans", "pour", "jusqu", "und", "oder", "mit", "ohne", "y", "o", "con", "en",
+    )
+    private val PREP_STOP = setOf("of", "the", "a", "an", "more", "extra", "remaining", "other", "de", "du", "des", "la", "le", "les")
+    private val PARTITIVE_PREP = setOf("of", "de", "des")
+    private val COUNT_CONTAINERS = setOf(
+        "clove", "can", "tin", "stalk", "stick", "slice", "sprig", "leaf", "sheet", "bunch", "pack", "packet", "sachet",
+        "jar", "bottle", "head", "bulb", "strip", "fillet", "rasher", "pod", "knob", "handful", "scoop",
+        "gousse", "tranche", "brin", "branche", "feuille", "boite", "pot", "paquet", "botte", "cube", "filet",
+        "zehe", "scheibe", "zweig", "blatt", "dose", "packung", "bund", "diente", "lata", "rama", "hoja",
+    )
+    private val EN_INVARIABLE = setOf("tbsp", "tsp", "oz", "lb", "lbs", "fl", "fish", "rice", "garlic", "bread", "butter", "milk", "water", "sugar", "flour", "salt", "oil")
+    private val EN_OES = setOf("tomato", "potato", "mango", "jalapeno")
 
     private fun separator(written: String, language: String): Boolean = when {
         written.contains(',') -> true
@@ -221,16 +538,17 @@ fun Recipe.forServings(people: Int): Recipe {
             )
         })
     }
+    val origIngredients = allIngredients
     val newSteps = steps.map { s ->
         val w = s.weigh?.let { w ->
             val grams = Portions.roundGrams(w.grams * f)
             w.copy(
                 grams = grams,
-                label = Portions.scaleText(w.label, f, language),
+                label = Portions.scaleText(w.label, f, language, origIngredients),
                 originalGrams = if (w.originalGrams > 0) Portions.roundGrams(w.originalGrams * f) else 0,
             )
         }
-        s.copy(text = Portions.scaleText(s.text, f, language), weigh = w)
+        s.copy(text = Portions.scaleText(s.text, f, language, origIngredients), weigh = w)
     }
     return copy(servings = people, ingredients = groups, steps = newSteps)
 }
