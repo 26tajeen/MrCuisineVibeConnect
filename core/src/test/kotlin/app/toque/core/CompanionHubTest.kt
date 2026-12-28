@@ -556,7 +556,10 @@ class CompanionHubTest {
         rt(JournalPage(5, listOf(JournalEntry(5, 1L, "paused", "En pause", Alerts.PAUSE, origin, 3, 2, 1000, "USER")),
             listOf(state.last!!)), { it.toMap() }, { JournalPage.fromMap(it) })
         rt(Wires.recipe(CompanionData.veloute), { it.toMap() }, { RecipeDetail.fromMap(it) })
-        rt(CatalogPageWire(25, 10, listOf(RecipeSummary("r1", "R", "Soupes", 12, true, false, true, 2, 4.5))), { it.toMap() }, { CatalogPageWire.fromMap(it) })
+        rt(CatalogPageWire(25, 10, listOf(
+            RecipeSummary("r1", "R", "Soupes", 12, true, false, true, 2, 4.5),
+            RecipeSummary("r2", "V", "Soupes", 15, false, true, false, 1, 4.0, "Chef", true),
+        )), { it.toMap() }, { CatalogPageWire.fromMap(it) })
         rt(PairReply("ab".repeat(32), state.me, state.robot), { it.toMap() }, { PairReply.fromMap(it) })
         rt(WhoAmI(state.robot, state.me), { it.toMap() }, { WhoAmI.fromMap(it) })
         rt(ApiError("wrong_code", "Code incorrect"), { it.toMap() }, { ApiError.fromMap(it) })

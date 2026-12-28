@@ -771,17 +771,19 @@ data class RecipeSummary(
     val machineSteps: Int = 0,
     val rating: Double = 0.0,
     val author: String = "",
+    val vegetarian: Boolean = false,
 ) {
     fun toMap(): Map<String, Any?> = linkedMapOf("id" to id, "title" to title, "category" to category,
         "totalMinutes" to totalMinutes, "favorite" to favorite, "user" to user, "hasImage" to hasImage,
         "machineSteps" to machineSteps, "rating" to rating).apply {
         if (author.isNotEmpty()) put("author", author)
+        if (vegetarian) put("vegetarian", true)
     }
 
     companion object {
         fun fromMap(m: Map<String, Any?>) = RecipeSummary(W.s(m, "id"), W.s(m, "title"), W.s(m, "category"),
             W.i(m, "totalMinutes"), W.b(m, "favorite"), W.b(m, "user"), W.b(m, "hasImage"), W.i(m, "machineSteps"),
-            W.d(m, "rating"), W.s(m, "author"))
+            W.d(m, "rating"), W.s(m, "author"), W.b(m, "vegetarian"))
     }
 }
 
