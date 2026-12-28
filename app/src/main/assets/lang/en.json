@@ -1335,5 +1335,16 @@
   "Pas cette fois": "Not this time",
   "Demander à chaque fois": "Ask every time",
   "Toujours": "Always",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "When an AI recipe is saved, its title and ingredients can be sent to %s to create a picture of the dish. Each picture is billed to your API key."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "When an AI recipe is saved, its title and ingredients can be sent to %s to create a picture of the dish. Each picture is billed to your API key.",
+  "Étape en cours": "Step still running",
+  "Le programme est encore en cours. Passer quand même à l'étape suivante ?": "This machine step is still running. Skip to the next step anyway?",
+  "Étape non lancée": "Step not run yet",
+  "Vous n'avez pas encore lancé « %s ». Passer quand même ?": "You haven't run “%s” yet. Skip to the next step anyway?",
+  "Pesée non effectuée": "Ingredient not weighed yet",
+  "La balance indique %d g (attendu : %d g). Passer quand même ?": "The scale reads %d g (target: %d g). Skip to the next step anyway?",
+  "Passer": "Skip",
+  "Prévenir avant de passer une étape non terminée": "Warn before skipping an unfinished step",
+  "Demande confirmation sur « Suivant » si l'étape machine n'a pas encore tourné ou si l'ingrédient n'a pas encore été pesé.": "Asks before advancing on Next if the machine step hasn't run yet or the ingredient hasn't been weighed.",
+  "Confirmer les réglages importés avant de lancer": "Confirm imported settings before running",
+  "Affiche « J'ai vérifié ce réglage » avant chaque étape machine importée. Les contrôles de sécurité du robot restent toujours actifs.": "Shows “I've checked this setting” before each imported machine step. Built-in robot safety checks always remain active."
 }

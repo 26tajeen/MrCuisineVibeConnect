@@ -726,6 +726,14 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         p.addView(toggle(tr("Tare automatique aux étapes de pesée des recettes"), a.prefs.autoTareSteps) { a.prefs.autoTareSteps = it }, Ui.lp(t = 8))
         p.addView(hint(tr("En passant à une étape « Pesez… », la balance repart de zéro : seul ce que vous ajoutez est compté. Jamais pendant un programme.")),
             Ui.lp(t = 4, b = 8))
+        line(p)
+        p.addView(toggle(tr("Prévenir avant de passer une étape non terminée"), a.prefs.warnSkipIncomplete) { a.prefs.warnSkipIncomplete = it }, Ui.lp(t = 8))
+        p.addView(hint(tr("Demande confirmation sur « Suivant » si l'étape machine n'a pas encore tourné ou si l'ingrédient n'a pas encore été pesé.")),
+            Ui.lp(t = 4, b = 8))
+        line(p)
+        p.addView(toggle(tr("Confirmer les réglages importés avant de lancer"), a.prefs.confirmImportedSteps) { a.prefs.confirmImportedSteps = it }, Ui.lp(t = 8))
+        p.addView(hint(tr("Affiche « J'ai vérifié ce réglage » avant chaque étape machine importée. Les contrôles de sécurité du robot restent toujours actifs.")),
+            Ui.lp(t = 4, b = 8))
         // Vapeur : seulement sur un robot qui mesure la température du bol (le Smart garde son propre programme).
         if (a.prefs.robot.capabilities.measuresTemperature) {
             line(p)

@@ -1335,5 +1335,16 @@
   "Pas cette fois": "Не цього разу",
   "Demander à chaque fois": "Питати щоразу",
   "Toujours": "Завжди",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Під час збереження рецепта ШІ його назву та інгредієнти можна надіслати до %s, щоб створити зображення страви. Кожне зображення оплачується з вашого ключа API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Під час збереження рецепта ШІ його назву та інгредієнти можна надіслати до %s, щоб створити зображення страви. Кожне зображення оплачується з вашого ключа API.",
+  "Étape en cours": "Крок ще виконується",
+  "Le programme est encore en cours. Passer quand même à l'étape suivante ?": "Програма ще працює. Все одно перейти далі?",
+  "Étape non lancée": "Крок не запущено",
+  "Vous n'avez pas encore lancé « %s ». Passer quand même ?": "Ви ще не запустили «%s». Все одно пропустити?",
+  "Pesée non effectuée": "Інгредієнт не зважено",
+  "La balance indique %d g (attendu : %d g). Passer quand même ?": "Ваги показують %d г (ціль: %d г). Все одно пропустити?",
+  "Passer": "Пропустити",
+  "Prévenir avant de passer une étape non terminée": "Попереджати перед пропуском незавершеного кроку",
+  "Demande confirmation sur « Suivant » si l'étape machine n'a pas encore tourné ou si l'ingrédient n'a pas encore été pesé.": "Питає підтвердження, якщо крок машини або зважування ще не виконані.",
+  "Confirmer les réglages importés avant de lancer": "Підтверджувати імпортовані налаштування перед стартом",
+  "Affiche « J'ai vérifié ce réglage » avant chaque étape machine importée. Les contrôles de sécurité du robot restent toujours actifs.": "Показує підтвердження перед імпортованими кроками. Захист робота завжди активний."
 }

@@ -1335,5 +1335,16 @@
   "Pas cette fois": "Aquesta vegada no",
   "Demander à chaque fois": "Pregunta cada vegada",
   "Toujours": "Sempre",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API.",
+  "Étape en cours": "Pas en curs",
+  "Le programme est encore en cours. Passer quand même à l'étape suivante ?": "El programa encara està en curs. Saltar igualment?",
+  "Étape non lancée": "Pas no executat",
+  "Vous n'avez pas encore lancé « %s ». Passer quand même ?": "Encara no heu executat « %s ». Saltar igualment?",
+  "Pesée non effectuée": "Ingredient sense pesar",
+  "La balance indique %d g (attendu : %d g). Passer quand même ?": "La bàscula marca %d g (esperat: %d g). Saltar igualment?",
+  "Passer": "Saltar",
+  "Prévenir avant de passer une étape non terminée": "Avisar abans de saltar un pas incomplet",
+  "Demande confirmation sur « Suivant » si l'étape machine n'a pas encore tourné ou si l'ingrédient n'a pas encore été pesé.": "Demana confirmació abans d'avançar si el pas no s'ha completat.",
+  "Confirmer les réglages importés avant de lancer": "Confirmar ajustos importats abans d'executar",
+  "Affiche « J'ai vérifié ce réglage » avant chaque étape machine importée. Les contrôles de sécurité du robot restent toujours actifs.": "Mostra la confirmació abans de cada pas importat. La seguretat sempre resta activa."
 }

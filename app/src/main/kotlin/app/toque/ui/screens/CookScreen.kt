@@ -271,6 +271,51 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
     }
 
     private fun next() {
+        if (a.prefs.warnSkipIncomplete) {
+            val step = recipe.steps.getOrNull(index)
+            val m = machine(index)
+            val s = a.snapshot
+            val running = launchedActive(s)
+            val unrunMachine = m != null && m.program != StepProgram.TURBO && index !in done
+            val w = step?.weigh
+            val unweighed = w != null && w.grams >= 10 && s.hasSample && s.weightG < (w.grams * 0.5f)
+            when {
+                running -> {
+                    a.confirm(
+                        tr("Étape en cours"),
+                        tr("Le programme est encore en cours. Passer quand même à l'étape suivante ?"),
+                        tr("Passer"),
+                        no = tr("Rester"),
+                        spareMachineBar = true,
+                    ) { advance() }
+                    return
+                }
+                unrunMachine -> {
+                    a.confirm(
+                        tr("Étape non lancée"),
+                        tr("Vous n'avez pas encore lancé « %s ». Passer quand même ?", m!!.summary),
+                        tr("Passer"),
+                        no = tr("Rester"),
+                        spareMachineBar = true,
+                    ) { advance() }
+                    return
+                }
+                unweighed -> {
+                    a.confirm(
+                        tr("Pesée non effectuée"),
+                        tr("La balance indique %d g (attendu : %d g). Passer quand même ?", s.weightG, w!!.grams),
+                        tr("Passer"),
+                        no = tr("Rester"),
+                        spareMachineBar = true,
+                    ) { advance() }
+                    return
+                }
+            }
+        }
+        advance()
+    }
+
+    private fun advance() {
         if (index >= recipe.steps.size - 1) {
             countCooked()
             noteWeighed(index)
@@ -442,8 +487,10 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
         val proposal = if (recipe.aiAssisted || index in adopted) null else PermittedSetting.of(orig)
         val violations = m.violations()
         val step = recipe.steps[index]
-        // Réglage importé, permis, pas encore vérifié ici : « J'ai vérifié ce réglage » avant « Lancer ».
-        val toReview = (step.needsReview || recipe.aiAssisted) && index !in reviewed && violations.isEmpty() && aiProblem == null
+        // Réglage importé, permis, pas encore vérifié ici : « J'ai vérifié ce réglage » avant « Lancer »
+        // (seulement si l'option est active, ou pour une recette IA / un réglage venu d'un téléphone).
+        val mustReview = recipe.aiAssisted || step.reviewAlone || (step.needsReview && a.prefs.confirmImportedSteps)
+        val toReview = mustReview && index !in reviewed && violations.isEmpty() && aiProblem == null
         // En réglage manuel, le titre le dit, à la place de la pastille et de la phrase sous les réglages :
         // durée, température, vitesse et sens tiennent ainsi tous au-dessus des boutons, sans rien de coupé.
         val reviewTitle = toReview && m.program == StepProgram.MANUAL
@@ -581,7 +628,7 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int) : 
         } else if (aiProblem == null) {
             panel.addView(manualButton(46, 16f), Ui.lp(t = 6))
         }
-        val blocked = violations.isNotEmpty() || aiProblem != null || ((step.needsReview || recipe.aiAssisted) && index !in reviewed)
+        val blocked = violations.isNotEmpty() || aiProblem != null || (mustReview && index !in reviewed)
         Ui.setButtonEnabled(startBtn, !blocked)
     }
 

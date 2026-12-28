@@ -1335,5 +1335,16 @@
   "Pas cette fois": "Nie tym razem",
   "Demander à chaque fois": "Pytaj za każdym razem",
   "Toujours": "Zawsze",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Podczas zapisywania przepisu AI jego tytuł i składniki mogą zostać wysłane do %s, aby utworzyć zdjęcie dania. Każde zdjęcie jest rozliczane z Twojego klucza API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Podczas zapisywania przepisu AI jego tytuł i składniki mogą zostać wysłane do %s, aby utworzyć zdjęcie dania. Każde zdjęcie jest rozliczane z Twojego klucza API.",
+  "Étape en cours": "Krok nadal trwa",
+  "Le programme est encore en cours. Passer quand même à l'étape suivante ?": "Program nadal działa. Czy mimo to przejść dalej?",
+  "Étape non lancée": "Krok nieuruchomiony",
+  "Vous n'avez pas encore lancé « %s ». Passer quand même ?": "Nie uruchomiono jeszcze „%s”. Pominąć mimo to?",
+  "Pesée non effectuée": "Składnik niezważony",
+  "La balance indique %d g (attendu : %d g). Passer quand même ?": "Waga pokazuje %d g (cel: %d g). Pominąć mimo to?",
+  "Passer": "Pomiń",
+  "Prévenir avant de passer une étape non terminée": "Ostrzegaj przed pominięciem niedokończonego kroku",
+  "Demande confirmation sur « Suivant » si l'étape machine n'a pas encore tourné ou si l'ingrédient n'a pas encore été pesé.": "Pyta przed przejściem dalej, jeśli krok maszyny lub ważenie nie zostały wykonane.",
+  "Confirmer les réglages importés avant de lancer": "Potwierdzaj zaimportowane ustawienia przed startem",
+  "Affiche « J'ai vérifié ce réglage » avant chaque étape machine importée. Les contrôles de sécurité du robot restent toujours actifs.": "Pokazuje potwierdzenie dla importowanych kroków. Zabezpieczenia robota pozostają aktywne."
 }

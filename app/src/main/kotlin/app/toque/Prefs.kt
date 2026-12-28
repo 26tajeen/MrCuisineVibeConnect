@@ -151,6 +151,10 @@ class Prefs(context: Context) {
     var autoTareSteps: Boolean by boolPref("autoTareSteps", true)
     /** Recettes : enchaîner sans appui les étapes machine qui se suivent sans geste à faire. */
     var chainSteps: Boolean by boolPref("chainSteps", true)
+    /** Demander « J'ai vérifié ce réglage » avant chaque étape machine importée. */
+    var confirmImportedSteps: Boolean by boolPref("confirmImportedSteps", true)
+    /** Prévenir avant de passer à l'étape suivante si l'étape machine ou pesée n'a pas été faite. */
+    var warnSkipIncomplete: Boolean by boolPref("warnSkipIncomplete", true)
     /** Connect uniquement : émule les programmes automatiques du Smart avec les paliers du Connect. */
     var emulateSmartPrograms: Boolean by boolPref("emulateSmartPrograms", false)
     /** Pas de la durée en cuisson manuelle : code de [app.toque.core.machine.DurationSteps] (toque, original, fine). */
