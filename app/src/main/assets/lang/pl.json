@@ -1335,5 +1335,15 @@
   "Pas cette fois": "Nie tym razem",
   "Demander à chaque fois": "Pytaj za każdym razem",
   "Toujours": "Zawsze",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Podczas zapisywania przepisu AI jego tytuł i składniki mogą zostać wysłane do %s, aby utworzyć zdjęcie dania. Każde zdjęcie jest rozliczane z Twojego klucza API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Podczas zapisywania przepisu AI jego tytuł i składniki mogą zostać wysłane do %s, aby utworzyć zdjęcie dania. Każde zdjęcie jest rozliczane z Twojego klucza API.",
+  "Activer le Wi-Fi": "Włącz Wi-Fi",
+  "Reconnecter le Wi-Fi": "Połącz ponownie Wi-Fi",
+  "Réseaux Wi-Fi Android": "Ustawienia Wi-Fi Android",
+  "« Reconnecter le Wi-Fi » coupe puis rallume la puce Wi-Fi pour sortir d'une perte de connexion sans redémarrer le robot.": "„Połącz ponownie Wi-Fi” restartuje moduł Wi-Fi bez ponownego uruchamiania robota.",
+  "Reconnexion en cours…": "Ponowne łączenie…",
+  "Connecté": "Połączono",
+  "Activé · en attente de réseau": "Włączono · oczekiwanie na sieć",
+  "Appuyez sur « Reconnecter le Wi-Fi » ou ouvrez les réglages Android.": "Kliknij „Połącz ponownie Wi-Fi” lub otwórz ustawienia Androida.",
+  "Erreur Wi-Fi": "Błąd Wi-Fi",
+  "Wi-Fi déconnecté": "Wi-Fi rozłączone"
 }

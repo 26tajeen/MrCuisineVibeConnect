@@ -1151,6 +1151,9 @@ class MainActivity : Activity() {
     /** Paramètres Android (accès caché), avec le bouton « Retour à Toque » pour en revenir. */
     fun openAndroidSettings() = openOutside(Intent(android.provider.Settings.ACTION_SETTINGS))
 
+    /** Paramètres Wi-Fi Android, avec le bouton « Retour à Toque » pour en revenir. */
+    fun openWifiSettings() = openOutside(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+
     /**
      * L'appli Magisk (ses notifications, les droits accordés), sans passer par un PC. Elle est ouverte par
      * son lanceur : le nom de son écran change d'une version à l'autre. Introuvable (désinstallée, ou masquée

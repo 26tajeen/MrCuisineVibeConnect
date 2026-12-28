@@ -1335,5 +1335,15 @@
   "Pas cette fois": "Esta vez no",
   "Demander à chaque fois": "Preguntar cada vez",
   "Toujours": "Siempre",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Al guardar una receta de IA, su título y sus ingredientes pueden enviarse a %s para crear una imagen del plato. Cada imagen se factura en su clave API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Al guardar una receta de IA, su título y sus ingredientes pueden enviarse a %s para crear una imagen del plato. Cada imagen se factura en su clave API.",
+  "Activer le Wi-Fi": "Activar Wi-Fi",
+  "Reconnecter le Wi-Fi": "Reconectar Wi-Fi",
+  "Réseaux Wi-Fi Android": "Ajustes Wi-Fi de Android",
+  "« Reconnecter le Wi-Fi » coupe puis rallume la puce Wi-Fi pour sortir d'une perte de connexion sans redémarrer le robot.": "« Reconectar Wi-Fi » apaga y vuelve a encender el Wi-Fi sin reiniciar el robot.",
+  "Reconnexion en cours…": "Reconectando…",
+  "Connecté": "Conectado",
+  "Activé · en attente de réseau": "Activado · esperando red",
+  "Appuyez sur « Reconnecter le Wi-Fi » ou ouvrez les réglages Android.": "Pulsa « Reconectar Wi-Fi » o abre los ajustes de Android.",
+  "Erreur Wi-Fi": "Error de Wi-Fi",
+  "Wi-Fi déconnecté": "Wi-Fi desconectado"
 }

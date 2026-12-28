@@ -791,7 +791,7 @@
   "1 de la communauté": "1 de la comunitat",
   "%d de la communauté": "%d de la comunitat",
   "Aucune recette pour l'instant": "Encara no hi ha receptes",
-  "Actualiser": "Actualitza",
+  "Actualiser": "Actualitzar",
   "Actualisation…": "S'està actualitzant…",
   "Reliez un compte Toque (Réglages › Recettes › toqueapp.org) pour retrouver ici vos favoris du site.": "Vincula un compte Toque (Configuració › Receptes › toqueapp.org) per trobar aquí els teus preferits del lloc.",
   "Bol replacé avec environ %d g de contenu : balance laissée telle quelle": "Bol col·locat amb uns %d g a dins: la bàscula es deixa com està",
@@ -1335,5 +1335,15 @@
   "Pas cette fois": "Aquesta vegada no",
   "Demander à chaque fois": "Pregunta cada vegada",
   "Toujours": "Sempre",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API.",
+  "Activer le Wi-Fi": "Activar el Wi-Fi",
+  "Reconnecter le Wi-Fi": "Reconnectar el Wi-Fi",
+  "Réseaux Wi-Fi Android": "Xarxes Wi-Fi Android",
+  "« Reconnecter le Wi-Fi » coupe puis rallume la puce Wi-Fi pour sortir d'une perte de connexion sans redémarrer le robot.": "« Reconnectar el Wi-Fi » apaga i torna a encendre el xip Wi-Fi sense reiniciar el robot.",
+  "Reconnexion en cours…": "Reconnectant…",
+  "Connecté": "Connectat",
+  "Activé · en attente de réseau": "Activat · esperant xarxa",
+  "Appuyez sur « Reconnecter le Wi-Fi » ou ouvrez les réglages Android.": "Toqueu « Reconnectar el Wi-Fi » o obriu la configuració d'Android.",
+  "Erreur Wi-Fi": "Error de Wi-Fi",
+  "Wi-Fi déconnecté": "Wi-Fi desconnectat"
 }

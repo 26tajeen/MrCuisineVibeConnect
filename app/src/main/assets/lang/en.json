@@ -1335,5 +1335,15 @@
   "Pas cette fois": "Not this time",
   "Demander à chaque fois": "Ask every time",
   "Toujours": "Always",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "When an AI recipe is saved, its title and ingredients can be sent to %s to create a picture of the dish. Each picture is billed to your API key."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "When an AI recipe is saved, its title and ingredients can be sent to %s to create a picture of the dish. Each picture is billed to your API key.",
+  "Activer le Wi-Fi": "Enable Wi-Fi",
+  "Reconnecter le Wi-Fi": "Reconnect Wi-Fi",
+  "Réseaux Wi-Fi Android": "Android Wi-Fi settings",
+  "« Reconnecter le Wi-Fi » coupe puis rallume la puce Wi-Fi pour sortir d'une perte de connexion sans redémarrer le robot.": "“Reconnect Wi-Fi” cycles the Wi-Fi chip off and back on to recover from a dropped connection without rebooting the cooker.",
+  "Reconnexion en cours…": "Reconnecting…",
+  "Connecté": "Connected",
+  "Activé · en attente de réseau": "Enabled · waiting for network",
+  "Appuyez sur « Reconnecter le Wi-Fi » ou ouvrez les réglages Android.": "Tap “Reconnect Wi-Fi” or open Android Wi-Fi settings.",
+  "Erreur Wi-Fi": "Wi-Fi error",
+  "Wi-Fi déconnecté": "Wi-Fi disconnected"
 }

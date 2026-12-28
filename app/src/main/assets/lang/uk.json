@@ -1335,5 +1335,15 @@
   "Pas cette fois": "Не цього разу",
   "Demander à chaque fois": "Питати щоразу",
   "Toujours": "Завжди",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Під час збереження рецепта ШІ його назву та інгредієнти можна надіслати до %s, щоб створити зображення страви. Кожне зображення оплачується з вашого ключа API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Під час збереження рецепта ШІ його назву та інгредієнти можна надіслати до %s, щоб створити зображення страви. Кожне зображення оплачується з вашого ключа API.",
+  "Activer le Wi-Fi": "Увімкнути Wi-Fi",
+  "Reconnecter le Wi-Fi": "Перепідключити Wi-Fi",
+  "Réseaux Wi-Fi Android": "Налаштування Wi-Fi Android",
+  "« Reconnecter le Wi-Fi » coupe puis rallume la puce Wi-Fi pour sortir d'une perte de connexion sans redémarrer le robot.": "«Перепідключити Wi-Fi» перезапускає модуль Wi-Fi без перезавантаження пристрою.",
+  "Reconnexion en cours…": "Перепідключення…",
+  "Connecté": "Підключено",
+  "Activé · en attente de réseau": "Увімкнено · очікування мережі",
+  "Appuyez sur « Reconnecter le Wi-Fi » ou ouvrez les réglages Android.": "Натисніть «Перепідключити Wi-Fi» або відкрийте налаштування Android.",
+  "Erreur Wi-Fi": "Помилка Wi-Fi",
+  "Wi-Fi déconnecté": "Wi-Fi відключено"
 }

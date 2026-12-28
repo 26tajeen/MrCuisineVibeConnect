@@ -19,7 +19,10 @@ import app.toque.Prefs
 import app.toque.TimeSync
 import app.toque.adb.AdbWifi
 import app.toque.adb.AdbWifiJob
+import app.toque.companion.LanAddress
 import app.toque.companion.RobotCompanion
+import app.toque.wifi.WifiControl
+import app.toque.wifi.WifiJob
 import app.toque.core.i18n.I18n
 import app.toque.core.i18n.tr
 import app.toque.core.machine.RootShell
@@ -102,6 +105,9 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private lateinit var modeDot: View
     /** Point vert sur la case « ADB par Wi-Fi » de « Avancé » quand il est ouvert. */
     private lateinit var adbDot: View
+    /** Point vert/ambre sur la case « Wi-Fi » de « Avancé ». */
+    private lateinit var wifiDot: View
+    private lateinit var wifiQuickText: TextView
     private lateinit var modeText: TextView
     private var unsubCompanion: (() -> Unit)? = null
     private var settingTime = false
@@ -898,6 +904,12 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
 
     /** Les téléphones du Wi-Fi de la maison (application Toque Compagnon). */
     private fun phonePage(p: LinearLayout) {
+        // Accès direct Wi-Fi (interrupteur + reconnexion rapide) en haut de la page Réseau/Téléphone.
+        wifiQuickText = Ui.text(c, "", 18f, Ui.TEXT).apply { setLineSpacing(0f, 1.15f) }
+        p.addView(setting(wifiQuickText, Ui.button(c, "Wi-Fi", Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 52, textSize = 18f) {
+            a.push(WifiScreen(a))
+        }), Ui.lp(t = 10, b = 8))
+        line(p)
         companionText = Ui.text(c, "", 18f, Ui.TEXT).apply { setLineSpacing(0f, 1.15f) }
         p.addView(setting(companionText, Ui.button(c, tr("Appairer un téléphone"), Ui.Style.SECONDARY, Icon.Kind.PHONE, height = 52, textSize = 18f) {
             if (a.app.companion != null) a.push(PairingScreen(a)) else a.toast(tr("Compagnon indisponible : voyez le journal"), Ui.WARN)
@@ -1040,14 +1052,15 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
 
         // Les outils, deux par ligne (une ligne incomplète laisse son dernier prendre toute la largeur).
         val adb = tr("ADB par Wi-Fi")
+        val wifiTile = "Wi-Fi"
         val tools = listOf<Pair<String, () -> Unit>>(
+            wifiTile to { a.push(WifiScreen(a)) },
+            adb to { a.push(AdbWifiScreen(a)) },
             tr("Diagnostic de la base moteur") to { a.push(DiagnosticsScreen(a)) },
             tr("Journal") to { a.push(LogScreen(a)) },
             tr("Paramètres Android") to { a.openAndroidSettings() },
             // Régler Magisk (ses notifications pendant la cuisine, par exemple) sans PC ; un nom propre, pas traduit.
             "Magisk" to { a.openMagisk() },
-            // ADB par Wi-Fi (#63) : à côté de la dernière case, la page ne grandit pas.
-            adb to { a.push(AdbWifiScreen(a)) },
             tr("Revenir à l'appli d'origine") to { restoreVendor() },
         )
         for (pair in tools.chunked(2)) {
@@ -1059,11 +1072,16 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
                     adbDot = View(c).apply { background = Ui.round(Ui.OK, 5f); contentDescription = tr("Activé") }
                     t.addView(adbDot, t.childCount - 1, LinearLayout.LayoutParams(Ui.u(10), Ui.u(10)).apply { rightMargin = Ui.u(10) })
                 }
+                if (tool.first == wifiTile) {
+                    wifiDot = View(c).apply { background = Ui.round(Ui.OK, 5f) }
+                    t.addView(wifiDot, t.childCount - 1, LinearLayout.LayoutParams(Ui.u(10), Ui.u(10)).apply { rightMargin = Ui.u(10) })
+                }
                 two.addView(t, LinearLayout.LayoutParams(0, Ui.u(52), 1f).apply { if (i == 0 && pair.size > 1) rightMargin = Ui.u(8) })
             }
             p.addView(two, Ui.lp(t = 8))
         }
         renderAdbDot()
+        renderWifiStatus()
         p.addView(Ui.spacer(c, h = 8))
         line(p)
 
@@ -1136,6 +1154,25 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private fun renderAdbDot() {
         adbDot.background = Ui.round(Ui.OK, 5f)
         adbDot.visibility = if (AdbWifi.active) View.VISIBLE else View.GONE
+    }
+
+    /** État rapide du Wi-Fi (sans commande root) : pastille verte si IPv4 présente, ambre sinon. */
+    private fun renderWifiStatus() {
+        val ip = LanAddress.ipv4()
+        val ok = !ip.isNullOrEmpty()
+        if (::wifiDot.isInitialized) {
+            wifiDot.background = Ui.round(if (ok) Ui.OK else Ui.WARN, 5f)
+            wifiDot.visibility = View.VISIBLE
+        }
+        if (::wifiQuickText.isInitialized) {
+            val ssid = WifiControl.last?.ssid.orEmpty()
+            wifiQuickText.text = if (ok) {
+                if (ssid.isNotEmpty()) "Wi-Fi · $ssid ($ip)" else "Wi-Fi · $ip"
+            } else {
+                tr("Wi-Fi déconnecté")
+            }
+            wifiQuickText.setTextColor(if (ok) Ui.TEXT else Ui.WARN)
+        }
     }
 
     /** Pastille de couleur : un disque, entouré et coché quand c'est la couleur en cours. */
@@ -1587,6 +1624,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         renderMode()
         renderRobot()
         renderAdbDot()
+        renderWifiStatus()
         refreshSync()
         renderAccount()
         refreshSite()

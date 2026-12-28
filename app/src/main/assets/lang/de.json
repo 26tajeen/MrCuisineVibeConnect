@@ -1335,5 +1335,15 @@
   "Pas cette fois": "Diesmal nicht",
   "Demander à chaque fois": "Jedes Mal fragen",
   "Toujours": "Immer",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Beim Speichern eines KI-Rezepts können Titel und Zutaten an %s gesendet werden, um ein Bild des Gerichts zu erstellen. Jedes Bild wird über Ihren API-Schlüssel abgerechnet."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Beim Speichern eines KI-Rezepts können Titel und Zutaten an %s gesendet werden, um ein Bild des Gerichts zu erstellen. Jedes Bild wird über Ihren API-Schlüssel abgerechnet.",
+  "Activer le Wi-Fi": "WLAN aktivieren",
+  "Reconnecter le Wi-Fi": "WLAN neu verbinden",
+  "Réseaux Wi-Fi Android": "Android-WLAN-Einstellungen",
+  "« Reconnecter le Wi-Fi » coupe puis rallume la puce Wi-Fi pour sortir d'une perte de connexion sans redémarrer le robot.": "„WLAN neu verbinden“ startet den WLAN-Chip neu, ohne das Gerät neu zu starten.",
+  "Reconnexion en cours…": "Verbinde neu…",
+  "Connecté": "Verbunden",
+  "Activé · en attente de réseau": "Aktiv · warte auf Netzwerk",
+  "Appuyez sur « Reconnecter le Wi-Fi » ou ouvrez les réglages Android.": "Tippen Sie auf „WLAN neu verbinden“ oder öffnen Sie die Android-Einstellungen.",
+  "Erreur Wi-Fi": "WLAN-Fehler",
+  "Wi-Fi déconnecté": "WLAN getrennt"
 }
