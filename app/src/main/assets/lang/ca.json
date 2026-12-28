@@ -1335,5 +1335,9 @@
   "Pas cette fois": "Aquesta vegada no",
   "Demander à chaque fois": "Pregunta cada vegada",
   "Toujours": "Sempre",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API.",
+  "Accueil": "Salutació",
+  "Prénom (ex. Dan)": "Nom (p. ex. Dan)",
+  "Prénom enregistré": "Nom desat",
+  "Affiché sur l'écran d'accueil (« Bonjour, … »). Laissez vide pour masquer.": "Es mostra a la pantalla d'inici. Deixeu-ho buit per amagar."
 }

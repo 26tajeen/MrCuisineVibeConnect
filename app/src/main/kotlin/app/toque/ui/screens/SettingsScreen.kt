@@ -303,6 +303,26 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         // L'image de l'anneau se prépare déjà (une fois par processus) : la roue s'ouvre complète.
         AccentWheel.Ring.get(Ui.u(AccentWheelScreen.RING)) {}
 
+        group(p, tr("Accueil"))
+        val greetRow = Ui.horizontal(c)
+        val greetField = field(a.prefs.greetingName, tr("Prénom (ex. Dan)")).apply {
+            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE
+            setOnEditorActionListener { _, _, _ ->
+                a.hideKeyboard()
+                a.prefs.greetingName = text.toString().trim()
+                a.toast(tr("Prénom enregistré"), Ui.OK)
+                true
+            }
+        }
+        greetRow.addView(greetField, LinearLayout.LayoutParams(0, Ui.u(52), 1f).apply { rightMargin = Ui.u(10) })
+        greetRow.addView(Ui.button(c, tr("Enregistrer"), Ui.Style.PRIMARY, Icon.Kind.CHECK, height = 52, textSize = 18f) {
+            a.hideKeyboard()
+            a.prefs.greetingName = greetField.text.toString().trim()
+            a.toast(tr("Prénom enregistré"), Ui.OK)
+        })
+        p.addView(greetRow, Ui.lp(t = 8))
+        p.addView(hint(tr("Affiché sur l'écran d'accueil (« Bonjour, … »). Laissez vide pour masquer.")), Ui.lp(t = 4, b = 8))
+
         group(p, tr("Veille"))
         // Le délai au repos, et ce que fait l'écran pendant un programme : sur leur écran.
         p.addView(link(tr("Veille de l'écran")) { a.push(StandbyScreen(a)) })

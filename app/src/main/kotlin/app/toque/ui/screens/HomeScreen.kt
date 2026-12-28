@@ -290,21 +290,23 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     override fun onSnapshot(s: Snapshot) = setCompact(MachineBar.shownFor(s))
 
     private fun refreshClock() {
+        val name = a.prefs.greetingName.trim()
+        val suffix = if (name.isNotEmpty()) ", $name" else ""
         // Après une coupure de courant, la tablette se croit en 2010 : rien de faux tant que l'heure n'est pas réglée.
         if (!WallClock.known) {
             clock.text = WallClock.UNKNOWN
             date.text = tr("Réglage de l'heure…")
             // Salut neutre : « Bonjour » se traduit ailleurs par « Good morning ».
-            greeting.text = tr("Bonjour !")
+            greeting.text = if (name.isNotEmpty()) tr("Bonjour") + suffix else tr("Bonjour !")
             return
         }
         clock.text = MainActivity.now()
         date.text = SimpleDateFormat(tr("EEEE d MMMM"), I18n.locale).format(Date()).replaceFirstChar { it.uppercaseChar() }
         val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         greeting.text = when (h) {
-            in 5..11 -> tr("Bonjour")
-            in 12..17 -> tr("Bon après-midi")
-            else -> tr("Bonsoir")
+            in 5..11 -> tr("Bonjour") + suffix
+            in 12..17 -> tr("Bon après-midi") + suffix
+            else -> tr("Bonsoir") + suffix
         }
     }
 

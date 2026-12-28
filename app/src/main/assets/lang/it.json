@@ -1335,5 +1335,9 @@
   "Pas cette fois": "Non questa volta",
   "Demander à chaque fois": "Chiedi ogni volta",
   "Toujours": "Sempre",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Quando si salva una ricetta IA, il titolo e gli ingredienti possono essere inviati a %s per creare un'immagine del piatto. Ogni immagine viene addebitata sulla tua chiave API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Quando si salva una ricetta IA, il titolo e gli ingredienti possono essere inviati a %s per creare un'immagine del piatto. Ogni immagine viene addebitata sulla tua chiave API.",
+  "Accueil": "Saluto",
+  "Prénom (ex. Dan)": "Nome (es. Dan)",
+  "Prénom enregistré": "Nome salvato",
+  "Affiché sur l'écran d'accueil (« Bonjour, … »). Laissez vide pour masquer.": "Mostrato nella schermata iniziale. Lascia vuoto per nascondere."
 }

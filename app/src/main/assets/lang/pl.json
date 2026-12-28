@@ -1335,5 +1335,9 @@
   "Pas cette fois": "Nie tym razem",
   "Demander à chaque fois": "Pytaj za każdym razem",
   "Toujours": "Zawsze",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Podczas zapisywania przepisu AI jego tytuł i składniki mogą zostać wysłane do %s, aby utworzyć zdjęcie dania. Każde zdjęcie jest rozliczane z Twojego klucza API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Podczas zapisywania przepisu AI jego tytuł i składniki mogą zostać wysłane do %s, aby utworzyć zdjęcie dania. Każde zdjęcie jest rozliczane z Twojego klucza API.",
+  "Accueil": "Powitanie",
+  "Prénom (ex. Dan)": "Imię (np. Dan)",
+  "Prénom enregistré": "Zapisano imię",
+  "Affiché sur l'écran d'accueil (« Bonjour, … »). Laissez vide pour masquer.": "Wyświetlane na ekranie głównym. Pozostaw puste, aby ukryć."
 }

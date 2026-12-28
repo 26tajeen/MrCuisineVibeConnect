@@ -151,6 +151,8 @@ class Prefs(context: Context) {
     var autoTareSteps: Boolean by boolPref("autoTareSteps", true)
     /** Recettes : enchaîner sans appui les étapes machine qui se suivent sans geste à faire. */
     var chainSteps: Boolean by boolPref("chainSteps", true)
+    /** Nom affiché dans le salut sur l'écran d'accueil (vide : pas de nom). */
+    var greetingName: String by stringPref("greetingName", "")
     /** Connect uniquement : émule les programmes automatiques du Smart avec les paliers du Connect. */
     var emulateSmartPrograms: Boolean by boolPref("emulateSmartPrograms", false)
     /** Pas de la durée en cuisson manuelle : code de [app.toque.core.machine.DurationSteps] (toque, original, fine). */
