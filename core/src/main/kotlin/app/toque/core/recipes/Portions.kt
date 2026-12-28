@@ -32,8 +32,16 @@ object Portions {
      */
     fun bowlTooFull(people: Int, base: Int, totalGrams: Int): Boolean = people > base && totalGrams > BOWL_MAX_G
 
-    /** Nombres de personnes proposés pour une recette prévue pour [base] personnes. */
-    fun range(base: Int): IntRange = if (base <= 0) IntRange.EMPTY else maxOf(1, ceil(base / 2.0).toInt())..base * 2
+    /**
+     * Nombres de personnes proposés pour une recette prévue pour [base] personnes :
+     * de la moitié au double, et jusqu'au quart (au moins 3) pour les grandes fournées (> 6 :
+     * crêpes, muffins, biscuits…) où la moitié reste souvent trop grande.
+     */
+    fun range(base: Int): IntRange {
+        if (base <= 0) return IntRange.EMPTY
+        val min = minOf(maxOf(1, ceil(base / 2.0).toInt()), maxOf(3, ceil(base / 4.0).toInt()))
+        return min..base * 2
+    }
 
     private val METRIC = mapOf("g" to 1.0, "mg" to 0.001, "kg" to 1000.0, "ml" to 1.0, "cl" to 10.0, "dl" to 100.0, "l" to 1000.0)
     private val GLYPHS = listOf(0.25 to "¼", 0.5 to "½", 0.75 to "¾")

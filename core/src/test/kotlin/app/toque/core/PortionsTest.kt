@@ -38,6 +38,12 @@ class PortionsTest {
         assertEquals(2..8, Portions.range(4))
         assertEquals(1..2, Portions.range(1))
         assertEquals(3..10, Portions.range(5))
+        assertEquals(3..12, Portions.range(6))
+        assertEquals(3..16, Portions.range(8))
+        assertEquals(3..20, Portions.range(10))
+        assertEquals(3..24, Portions.range(12))
+        assertEquals(4..32, Portions.range(16))
+        assertEquals(5..40, Portions.range(20))
         assertTrue(Portions.range(0).isEmpty())
     }
 
